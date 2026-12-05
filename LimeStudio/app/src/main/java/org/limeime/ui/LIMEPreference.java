@@ -33,6 +33,9 @@ import android.util.Log;
 import android.view.View;
 
 import androidx.activity.EdgeToEdge;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.PickVisualMediaRequest;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.ActionBar;
 import androidx.appcompat.app.AppCompatActivity;
@@ -50,7 +53,9 @@ import org.limeime.SearchServer;
 import org.limeime.data.ImConfig;
 import org.limeime.data.Keyboard;
 import org.limeime.global.LIME;
+import org.limeime.global.CustomThemeStore;
 import org.limeime.global.LIMEPreferenceManager;
+import org.limeime.keyboard.CustomKeyboardTheme;
 import org.limeime.ui.view.ScrollableTabHelper;
 
 import java.util.ArrayList;
@@ -162,6 +167,11 @@ public class LIMEPreference extends AppCompatActivity {
 		private SearchServer SearchSrv = null;
 		private LIMEPreferenceManager mLIMEPref = null;
 
+		// 自訂版：自訂主題的背景圖選擇（系統照片選擇器，不需相簿權限）
+		private final ActivityResultLauncher<PickVisualMediaRequest> mPickBackgroundImage =
+				registerForActivityResult(new ActivityResultContracts.PickVisualMedia(),
+						this::onBackgroundImagePicked);
+
 		@Override
 		public void onViewCreated(@NonNull View view, Bundle savedInstanceState) {
 			super.onViewCreated(view, savedInstanceState);
@@ -234,6 +244,95 @@ public class LIMEPreference extends AppCompatActivity {
 			androidx.preference.Preference numpadAnchorPref = findPreference("numpad_anchor");
 			if (numpadAnchorPref != null)
 				numpadAnchorPref.setVisible(isTablet);
+
+			setupCustomThemePreferences();
+		}
+
+		// ---- 自訂版：自訂主題設定 ----
+
+		/** 只有在「自訂主題設定」頁面時這些項目才存在；其他頁面直接略過。 */
+		private void setupCustomThemePreferences() {
+			Preference image = findPreference("custom_theme_bg_image");
+			if (image == null) return;
+			image.setOnPreferenceClickListener(p -> {
+				mPickBackgroundImage.launch(new PickVisualMediaRequest.Builder()
+						.setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE)
+						.build());
+				return true;
+			});
+			Preference clear = findPreference("custom_theme_bg_image_clear");
+			if (clear != null) {
+				clear.setOnPreferenceClickListener(p -> {
+					CustomThemeStore.clearBackgroundImage(ctx);
+					refreshCustomThemeSummaries();
+					return true;
+				});
+			}
+			bindColorPreference(CustomThemeStore.KEY_BACKGROUND_COLOR,
+					CustomKeyboardTheme.DEFAULT_BACKGROUND_COLOR);
+			bindColorPreference(CustomThemeStore.KEY_KEY_COLOR,
+					CustomKeyboardTheme.DEFAULT_KEY_COLOR);
+			bindColorPreference(CustomThemeStore.KEY_TEXT_COLOR,
+					CustomKeyboardTheme.DEFAULT_TEXT_COLOR);
+			refreshCustomThemeSummaries();
+		}
+
+		private void bindColorPreference(String key, int defaultColor) {
+			Preference pref = findPreference(key);
+			if (pref == null) return;
+			pref.setOnPreferenceClickListener(p -> {
+				ColorPickerDialog.show(requireContext(), p.getTitle(),
+						CustomThemeStore.getColor(ctx, key, defaultColor),
+						color -> {
+							CustomThemeStore.saveColor(ctx, key, color);
+							refreshCustomThemeSummaries();
+						});
+				return true;
+			});
+		}
+
+		private void refreshCustomThemeSummaries() {
+			CustomKeyboardTheme theme = CustomThemeStore.load(ctx);
+			Preference image = findPreference("custom_theme_bg_image");
+			if (image != null) {
+				image.setSummary(theme.hasBackgroundImage()
+						? R.string.custom_theme_bg_image_set
+						: R.string.custom_theme_bg_image_none);
+			}
+			Preference clear = findPreference("custom_theme_bg_image_clear");
+			if (clear != null) clear.setVisible(theme.hasBackgroundImage());
+			showColorSummary(CustomThemeStore.KEY_BACKGROUND_COLOR, theme.backgroundColor);
+			showColorSummary(CustomThemeStore.KEY_KEY_COLOR, theme.keyColor);
+			showColorSummary(CustomThemeStore.KEY_TEXT_COLOR, theme.textColor);
+		}
+
+		private void showColorSummary(String key, int color) {
+			Preference pref = findPreference(key);
+			if (pref == null) return;
+			pref.setSummary(CustomKeyboardTheme.toHex(color));
+			float density = getResources().getDisplayMetrics().density;
+			android.graphics.drawable.GradientDrawable swatch =
+					ColorPickerDialog.swatch(color, density, 12f);
+			int size = Math.round(24 * density);
+			swatch.setSize(size, size);
+			pref.setIcon(swatch);
+		}
+
+		private void onBackgroundImagePicked(android.net.Uri uri) {
+			if (uri == null) return;   // 使用者取消
+			final Context appCtx = ctx;
+			new Thread(() -> {
+				boolean ok = CustomThemeStore.importBackgroundImage(appCtx, uri);
+				android.app.Activity activity = getActivity();
+				if (activity == null) return;
+				activity.runOnUiThread(() -> {
+					if (!isAdded()) return;
+					android.widget.Toast.makeText(appCtx,
+							ok ? R.string.custom_theme_bg_image_saved : R.string.custom_theme_bg_image_failed,
+							android.widget.Toast.LENGTH_SHORT).show();
+					refreshCustomThemeSummaries();
+				});
+			}, "CustomThemeImageImport").start();
 		}
 
 		@Override

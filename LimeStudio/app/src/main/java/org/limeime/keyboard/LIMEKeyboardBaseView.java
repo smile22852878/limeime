@@ -46,6 +46,7 @@ import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.os.Handler;
 import android.os.Looper;
@@ -205,6 +206,12 @@ public class LIMEKeyboardBaseView extends View implements PointerTracker.UIProxy
     private float mShadowRadius;
     private Drawable mKeyBackground;
     private Drawable mBaseKeyBackground;
+    // 自訂版：自訂主題
+    private Bitmap mCustomBackgroundImage;
+    private android.graphics.ColorFilter mCustomIconFilter;   // null = 不重新上色
+    private final Rect mCustomBackgroundSrc = new Rect();
+    private final Rect mCustomBackgroundDst = new Rect();
+    private final Paint mCustomBackgroundPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private float mBackgroundDimAmount;
     private float mKeyHysteresisDistance;
     private float mVerticalCorrection;
@@ -792,6 +799,44 @@ public class LIMEKeyboardBaseView extends View implements PointerTracker.UIProxy
         return drawable;
     }
 
+    /**
+     * 自訂版：套用「自訂」主題的按鍵顏色、文字顏色與背景（顏色或圖片）。
+     * @param backgroundImage 已縮小過的背景圖，可為 null（只用背景顏色）
+     */
+    public void applyCustomTheme(CustomKeyboardTheme theme, Bitmap backgroundImage) {
+        mKeyTextColorNormal = theme.textColor;
+        mKeyTextColorPressed = theme.textColor;
+        mFunctionKeyTextColorNormal = theme.textColor;
+        mFunctionKeyTextColorPressed = theme.textColor;
+        mKeySubLabelTextColorNormal = withAlpha(theme.textColor, 0xAA);
+        mKeySubLabelTextColorPressed = withAlpha(theme.textColor, 0xAA);
+        mCustomIconFilter = new android.graphics.PorterDuffColorFilter(
+                theme.textColor, PorterDuff.Mode.SRC_IN);
+
+        StateListDrawable keyBackground = new StateListDrawable();
+        keyBackground.addState(new int[]{android.R.attr.state_pressed},
+                createCustomKeyDrawable(theme.pressedKeyFillColor()));
+        keyBackground.addState(StateSet.WILD_CARD, createCustomKeyDrawable(theme.keyFillColor()));
+        mKeyBackground = keyBackground;
+        mKeyBackground.getPadding(mPadding);
+
+        setBackground(new android.graphics.drawable.ColorDrawable(theme.backgroundColor));
+        mCustomBackgroundImage = backgroundImage;
+
+        mKeyboardChanged = true;
+        invalidateAllKeys();
+    }
+
+    private Drawable createCustomKeyDrawable(int fillColor) {
+        final float density = getResources().getDisplayMetrics().density;
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setShape(GradientDrawable.RECTANGLE);
+        drawable.setCornerRadius(5f * density);
+        drawable.setColor(fillColor);
+        int inset = Math.max(1, Math.round(2f * density));
+        return new InsetDrawable(drawable, inset);
+    }
+
     private static int withAlpha(int color, int alpha) {
         return (color & 0x00FFFFFF) | ((alpha & 0xFF) << 24);
     }
@@ -1289,6 +1334,11 @@ public class LIMEKeyboardBaseView extends View implements PointerTracker.UIProxy
                     else {
                         icon.setState(drawableState);
                     }
+                    // 自訂版：圖示（Shift、刪除…）跟著文字顏色。
+                    if (mCustomIconFilter != null && icon != null) {
+                        icon = icon.mutate();
+                        icon.setColorFilter(mCustomIconFilter);
+                    }
 
 
                     // Special handing for the upper-right number hint icons
@@ -1368,6 +1418,15 @@ public class LIMEKeyboardBaseView extends View implements PointerTracker.UIProxy
         if (background != null) {
             background.setBounds(0, 0, width, height);
             background.draw(canvas);
+        }
+        // 自訂版：背景圖以置中裁切繪製，不變形。
+        final Bitmap image = mCustomBackgroundImage;
+        if (image != null && !image.isRecycled()) {
+            int[] src = CustomKeyboardTheme.centerCropSource(
+                    image.getWidth(), image.getHeight(), width, height);
+            mCustomBackgroundSrc.set(src[0], src[1], src[2], src[3]);
+            mCustomBackgroundDst.set(0, 0, width, height);
+            canvas.drawBitmap(image, mCustomBackgroundSrc, mCustomBackgroundDst, mCustomBackgroundPaint);
         }
     }
 

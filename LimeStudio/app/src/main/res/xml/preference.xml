@@ -44,6 +44,40 @@
             app:useSimpleSummaryProvider="true"
             android:layout="@layout/preference_value_chevron"
             android:title="@string/keyboard_themes" />
+        <!-- 自訂版：自訂主題 -->
+        <PreferenceScreen
+            android:key="custom_theme_screen"
+            android:icon="@drawable/ic_palette_24"
+            android:title="@string/custom_theme_screen_title"
+            android:summary="@string/custom_theme_screen_summary">
+
+            <Preference
+                android:summary="@string/custom_theme_hint"
+                android:selectable="false" />
+            <Preference
+                android:key="custom_theme_bg_image"
+                android:title="@string/custom_theme_bg_image" />
+            <Preference
+                android:key="custom_theme_bg_image_clear"
+                android:title="@string/custom_theme_bg_image_clear" />
+            <Preference
+                android:key="custom_theme_bg_color"
+                android:title="@string/custom_theme_bg_color" />
+            <Preference
+                android:key="custom_theme_key_color"
+                android:title="@string/custom_theme_key_color" />
+            <SeekBarPreference
+                android:key="custom_theme_key_alpha"
+                android:title="@string/custom_theme_key_alpha"
+                android:summary="@string/custom_theme_key_alpha_summary"
+                android:defaultValue="85"
+                android:max="100"
+                app:min="0"
+                app:showSeekBarValue="true" />
+            <Preference
+                android:key="custom_theme_text_color"
+                android:title="@string/custom_theme_text_color" />
+        </PreferenceScreen>
         <ListPreference
             android:defaultValue="1"
             android:dialogTitle="@string/keyboard_size"

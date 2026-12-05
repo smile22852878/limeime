@@ -892,7 +892,7 @@ public class LIMEService extends InputMethodService
         //Jeremy '12,5,6 recreate inputView if fixedCandidateView setting is altered - REMOVED: always true now
         //Jeremy '15,7,15 recreate inputView if keyboard theme changed
         // mFixedCandidateViewOn is always true, so mFixedCandidateViewOn != fixedCandidateMode is always false
-        if (mKeyboardThemeIndex != mLIMEPref.getKeyboardTheme()) {
+        if (mKeyboardThemeIndex != mLIMEPref.getKeyboardTheme() || isCustomThemeChanged()) {
             requestHideSelf(0);
             mInputView.closing();
             initialViewAndSwitcher(true);
@@ -5623,6 +5623,14 @@ public class LIMEService extends InputMethodService
             Log.i(TAG, "initialViewAndSwitcher() mKeyboardThemeIndex = " + mKeyboardThemeIndex + ", mLIMEPref.getKeyboardTheme() = " + mLIMEPref.getKeyboardTheme());
 
         boolean mForceRecreate = forceRecreate;
+        if (isCustomThemeChanged()) {
+            // 自訂主題的顏色或圖片改了：底色（深／淺）可能改變，整個重建。
+            mCustomTheme = null;
+            mThemeContext = null;
+            mForceRecreate = true;
+            clearAppliedNavigationBarThemeState();
+            if (mKeyboardSwitcher != null) mKeyboardSwitcher.resetKeyboards(true);
+        }
         if (mKeyboardThemeIndex != mLIMEPref.getKeyboardTheme()) {
             mKeyboardThemeIndex = mLIMEPref.getKeyboardTheme();
             mForceRecreate = true;
@@ -5661,6 +5669,7 @@ public class LIMEService extends InputMethodService
         if (mCandidateView != mCandidateViewInInputView)
             mCandidateView = mCandidateViewInInputView;
         applyFollowSystemAccentColors();
+        applyCustomThemeIfSelected();
 
 
         // Check if mKeyboardSwitcher == null
@@ -7143,8 +7152,68 @@ public class LIMEService extends InputMethodService
         return new AlertDialog.Builder(themed);
     }
 
+    // ---- 自訂版：自訂主題 ----
+    private org.limeime.keyboard.CustomKeyboardTheme mCustomTheme;
+    private android.graphics.Bitmap mCustomThemeImage;
+    private long mCustomThemeImageVersion = 0L;
+    private View mAppliedCustomThemeView;
+    private String mAppliedCustomThemeSignature;
+
+    /** 目前的自訂主題設定（快取，設定改變時由 isCustomThemeChanged 觸發重讀）。 */
+    private org.limeime.keyboard.CustomKeyboardTheme getCustomTheme() {
+        if (mCustomTheme == null) {
+            mCustomTheme = org.limeime.global.CustomThemeStore.load(this);
+        }
+        return mCustomTheme;
+    }
+
+    /** 選用自訂主題，且設定已和目前畫面上的不同。 */
+    private boolean isCustomThemeChanged() {
+        if (mLIMEPref.getKeyboardTheme() != org.limeime.keyboard.CustomKeyboardTheme.THEME_INDEX
+                || mCustomTheme == null) {
+            return false;
+        }
+        return !mCustomTheme.signature().equals(
+                org.limeime.global.CustomThemeStore.load(this).signature());
+    }
+
+    private void applyCustomThemeIfSelected() {
+        if (mKeyboardThemeIndex != org.limeime.keyboard.CustomKeyboardTheme.THEME_INDEX) {
+            mCustomThemeImage = null;   // 不用自訂主題時釋放背景圖記憶體
+            mCustomThemeImageVersion = 0L;
+            return;
+        }
+        if (mInputView == null) return;
+        org.limeime.keyboard.CustomKeyboardTheme theme = getCustomTheme();
+        // 同一個鍵盤畫面、同樣設定就不重複套用（每次開鍵盤都會經過這裡）。
+        if (mAppliedCustomThemeView == mInputView
+                && theme.signature().equals(mAppliedCustomThemeSignature)) {
+            return;
+        }
+        mInputView.applyCustomTheme(theme, getCustomThemeImage(theme));
+        mAppliedCustomThemeView = mInputView;
+        mAppliedCustomThemeSignature = theme.signature();
+    }
+
+    /** 背景圖只在版本改變時重新解碼，避免每次開鍵盤都讀檔。 */
+    private android.graphics.Bitmap getCustomThemeImage(org.limeime.keyboard.CustomKeyboardTheme theme) {
+        if (!theme.hasBackgroundImage()) {
+            mCustomThemeImage = null;
+            mCustomThemeImageVersion = 0L;
+            return null;
+        }
+        if (mCustomThemeImage == null || mCustomThemeImageVersion != theme.backgroundImageVersion) {
+            mCustomThemeImage = org.limeime.global.CustomThemeStore.loadBackgroundImage(this);
+            mCustomThemeImageVersion = theme.backgroundImageVersion;
+        }
+        return mCustomThemeImage;
+    }
+
     private boolean isEffectiveDarkTheme() {
         if (mKeyboardThemeIndex == 1) return true;
+        if (mKeyboardThemeIndex == org.limeime.keyboard.CustomKeyboardTheme.THEME_INDEX) {
+            return getCustomTheme().usesDarkBase();
+        }
         if (mKeyboardThemeIndex == 6) {
             int uiMode = getResources().getConfiguration().uiMode
                     & Configuration.UI_MODE_NIGHT_MASK;
@@ -7235,7 +7304,10 @@ public class LIMEService extends InputMethodService
     private EmojiPanelColors currentEmojiPanelColors() {
         int fallbackAccent = isEffectiveDarkTheme() ? 0x33FFFFFF : 0x22000000;
         int accent = isFollowSystemTheme() ? resolveSystemAccentColor(fallbackAccent) : 0;
-        return emojiPanelColorsForTheme(mKeyboardThemeIndex, isEffectiveDarkTheme(), accent);
+        int themeIndex = mKeyboardThemeIndex == org.limeime.keyboard.CustomKeyboardTheme.THEME_INDEX
+                ? (isEffectiveDarkTheme() ? 1 : 0)
+                : mKeyboardThemeIndex;
+        return emojiPanelColorsForTheme(themeIndex, isEffectiveDarkTheme(), accent);
     }
 
     private boolean isFollowSystemTheme() {
@@ -7345,7 +7417,8 @@ public class LIMEService extends InputMethodService
 
     private int getKeyboardTheme() {
         int idx = mKeyboardThemeIndex;
-        if (idx == 6) idx = isEffectiveDarkTheme() ? 1 : 0;
+        if (idx == 6 || idx == org.limeime.keyboard.CustomKeyboardTheme.THEME_INDEX)
+            idx = isEffectiveDarkTheme() ? 1 : 0;
         if (idx < 0 || idx >= KEYBOARD_THEMES.length) return KEYBOARD_THEMES[0].mStyleId;
         return KEYBOARD_THEMES[idx].mStyleId;
     }
@@ -7431,6 +7504,8 @@ public class LIMEService extends InputMethodService
                         ? R.color.keyboard_background_dark
                         : R.color.keyboard_background_light;
                 break;
+            case org.limeime.keyboard.CustomKeyboardTheme.THEME_INDEX:
+                return getCustomTheme().backgroundColor;
             case 0:
             default: colorRes = R.color.keyboard_background_light;           break;
         }
