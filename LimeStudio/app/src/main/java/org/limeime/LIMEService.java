@@ -3093,10 +3093,10 @@ public class LIMEService extends InputMethodService
         int emojiGlyphSize = emojiPanelGlyphSize(emojiKeyboardSizeScale);
         int emojiCellHeight = dp(scaleDp(50, emojiKeyboardSizeScale));
         int realCount = emojis == null ? 0 : emojis.length;
-        int columns = Math.max(1, (int) Math.ceil((double) realCount / (double) EMOJI_GRID_ROWS));
-        if (categoryIndex == 0) {
-            columns = Math.max(EMOJI_GRID_COLUMNS, columns);
-        }
+        // 自訂版：最近使用頁（categoryIndex 0）由左到右排列，見 EmojiGridPolicy。
+        final boolean recentPage = categoryIndex == 0;
+        int columns = org.limeime.keyboard.EmojiGridPolicy.columns(
+                realCount, recentPage, EMOJI_GRID_COLUMNS, EMOJI_GRID_ROWS);
         int visibleCellCount = Math.max(realCount, columns * EMOJI_GRID_ROWS);
         page.setColumnCount(columns);
         page.setRowCount(EMOJI_GRID_ROWS);
@@ -3111,8 +3111,10 @@ public class LIMEService extends InputMethodService
                 key.setAlpha(0.01f);
                 key.setOnClickListener(null);
             }
-            int column = i / EMOJI_GRID_ROWS;
-            int row = i % EMOJI_GRID_ROWS;
+            int[] cell = org.limeime.keyboard.EmojiGridPolicy.cell(
+                    i, realCount, recentPage, EMOJI_GRID_COLUMNS, EMOJI_GRID_ROWS);
+            int row = cell[0];
+            int column = cell[1];
             GridLayout.LayoutParams keyParams = new GridLayout.LayoutParams(
                     GridLayout.spec(row),
                     GridLayout.spec(column));
