@@ -28,7 +28,14 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - uses: android-actions/setup-android@v3
+      # GitHub 的 ubuntu 機器已內建 Android SDK（$ANDROID_HOME），只需接受授權；
+      # 缺少的 SDK 平台由 Gradle 自動下載。
+      # （android-actions/setup-android@v3 會嘗試安裝已不存在的 'tools' 套件而失敗，故不使用。）
+      - name: Accept Android SDK licenses
+        run: |
+          SDKMANAGER=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+          echo "Using $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
 
       - uses: gradle/actions/setup-gradle@v4
 
