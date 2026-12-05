@@ -1,28 +1,45 @@
 package org.limeime.keyboard;
 
 /**
- * 自訂版：表情符號面板每一格的位置。
- * <ul>
- *   <li>「最近使用」頁且一頁放得下：由左到右、再換行（與 Android 內建鍵盤相同）。</li>
- *   <li>其他分類頁，或最近使用超過一頁：由上到下、再往右，讓內容可以左右捲動。</li>
- * </ul>
+ * 自訂版：表情符號面板改為上下滑動（類似 Gboard）。
+ * 每個分類依序往下排，每一列由左到右放 columns 個，滿了換行。
  * 純 Java，不依賴 Android，可直接做單元測試。
  */
 public final class EmojiGridPolicy {
 
     private EmojiGridPolicy() {}
 
-    /** 這一頁要幾欄。最近使用頁至少佔滿一頁寬。 */
-    public static int columns(int count, boolean recentPage, int pageColumns, int rows) {
-        int topToBottomColumns = Math.max(1, (int) Math.ceil((double) count / rows));
-        return recentPage ? Math.max(pageColumns, topToBottomColumns) : topToBottomColumns;
+    /** count 個表情需要幾列。 */
+    public static int rows(int count, int columns) {
+        int safeColumns = Math.max(1, columns);
+        return (Math.max(0, count) + safeColumns - 1) / safeColumns;
     }
 
-    /** 第 index 格的位置 {列, 欄}。 */
-    public static int[] cell(int index, int count, boolean recentPage, int pageColumns, int rows) {
-        if (recentPage && count <= pageColumns * rows) {
-            return new int[]{index / pageColumns, index % pageColumns};
+    /** 第 index 個表情的位置 {列, 欄}。 */
+    public static int[] cell(int index, int columns) {
+        int safeColumns = Math.max(1, columns);
+        return new int[]{index / safeColumns, index % safeColumns};
+    }
+
+    /** 一個分類區塊的高度（像素）。rowHeight 已含上下間距。 */
+    public static int sectionHeight(int count, int columns, int rowHeight) {
+        return rows(count, columns) * rowHeight;
+    }
+
+    /**
+     * 目前捲動位置屬於哪個分類（用來亮起下方分類按鈕）。
+     * @param sectionStarts 每個分類區塊開始的位置，由小到大
+     */
+    public static int categoryAt(int scrollY, int[] sectionStarts) {
+        int active = 0;
+        if (sectionStarts == null) return active;
+        for (int i = 0; i < sectionStarts.length; i++) {
+            if (sectionStarts[i] <= scrollY + 1) {
+                active = i;
+            } else {
+                break;
+            }
         }
-        return new int[]{index % rows, index / rows};
+        return active;
     }
 }

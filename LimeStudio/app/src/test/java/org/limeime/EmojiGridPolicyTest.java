@@ -6,56 +6,57 @@ import static org.junit.Assert.assertEquals;
 import org.junit.Test;
 import org.limeime.keyboard.EmojiGridPolicy;
 
+/** 表情面板改為上下滑動：每一頁都由左到右、滿 8 個換行。 */
 public class EmojiGridPolicyTest {
 
-    // 最近使用頁：8 欄 × 4 列
-
     @Test
-    public void recentPageFillsLeftToRightThenWraps() {
-        // 第 0～7 個在第一列，第 8 個換到第二列第一格
-        assertArrayEquals(new int[]{0, 0}, EmojiGridPolicy.cell(0, 16, true, 8, 4));
-        assertArrayEquals(new int[]{0, 7}, EmojiGridPolicy.cell(7, 16, true, 8, 4));
-        assertArrayEquals(new int[]{1, 0}, EmojiGridPolicy.cell(8, 16, true, 8, 4));
-        assertArrayEquals(new int[]{1, 7}, EmojiGridPolicy.cell(15, 16, true, 8, 4));
+    public void fillsLeftToRightThenWraps() {
+        assertArrayEquals(new int[]{0, 0}, EmojiGridPolicy.cell(0, 8));
+        assertArrayEquals(new int[]{0, 7}, EmojiGridPolicy.cell(7, 8));
+        assertArrayEquals(new int[]{1, 0}, EmojiGridPolicy.cell(8, 8));
+        assertArrayEquals(new int[]{3, 7}, EmojiGridPolicy.cell(31, 8));
     }
 
     @Test
-    public void recentPageWithSixteenEmojisUsesAllEightColumns() {
-        // 原本的問題：16 個只佔左邊 4 欄
-        int maxColumn = 0;
-        for (int i = 0; i < 16; i++) {
-            maxColumn = Math.max(maxColumn, EmojiGridPolicy.cell(i, 16, true, 8, 4)[1]);
+    public void rowsGrowDownwardWithCount() {
+        assertEquals(0, EmojiGridPolicy.rows(0, 8));
+        assertEquals(1, EmojiGridPolicy.rows(1, 8));
+        assertEquals(1, EmojiGridPolicy.rows(8, 8));
+        assertEquals(2, EmojiGridPolicy.rows(9, 8));
+        assertEquals(4, EmojiGridPolicy.rows(32, 8));
+        assertEquals(25, EmojiGridPolicy.rows(200, 8));
+    }
+
+    @Test
+    public void everyCellStaysInsideTheColumns() {
+        for (int i = 0; i < 200; i++) {
+            int[] cell = EmojiGridPolicy.cell(i, 8);
+            assertEquals(true, cell[1] >= 0 && cell[1] < 8);
+            assertEquals(true, cell[0] < EmojiGridPolicy.rows(200, 8));
         }
-        assertEquals(7, maxColumn);
     }
 
     @Test
-    public void recentPageColumnCountIsPageWidth() {
-        assertEquals(8, EmojiGridPolicy.columns(16, true, 8, 4));
-        assertEquals(8, EmojiGridPolicy.columns(3, true, 8, 4));
+    public void sectionHeightIsRowsTimesRowHeight() {
+        assertEquals(0, EmojiGridPolicy.sectionHeight(0, 8, 52));
+        assertEquals(52, EmojiGridPolicy.sectionHeight(5, 8, 52));
+        assertEquals(208, EmojiGridPolicy.sectionHeight(32, 8, 52));
     }
 
     @Test
-    public void recentPageOverflowScrollsSideways() {
-        // 超過一頁（32 個）時改回由上往下，讓多出的往右捲動，不會被截掉
-        assertEquals(10, EmojiGridPolicy.columns(40, true, 8, 4));
-        assertArrayEquals(new int[]{1, 0}, EmojiGridPolicy.cell(1, 40, true, 8, 4));
-        assertArrayEquals(new int[]{3, 9}, EmojiGridPolicy.cell(39, 40, true, 8, 4));
-    }
-
-    // 其他分類頁：維持原本「由上往下、再往右」
-
-    @Test
-    public void categoryPageKeepsTopToBottomOrder() {
-        assertArrayEquals(new int[]{0, 0}, EmojiGridPolicy.cell(0, 20, false, 8, 4));
-        assertArrayEquals(new int[]{1, 0}, EmojiGridPolicy.cell(1, 20, false, 8, 4));
-        assertArrayEquals(new int[]{0, 1}, EmojiGridPolicy.cell(4, 20, false, 8, 4));
-        assertEquals(5, EmojiGridPolicy.columns(20, false, 8, 4));
+    public void categoryForScrollPicksLastStartedSection() {
+        int[] starts = {0, 208, 600, 1000};
+        assertEquals(0, EmojiGridPolicy.categoryAt(0, starts));
+        assertEquals(0, EmojiGridPolicy.categoryAt(206, starts));
+        assertEquals(1, EmojiGridPolicy.categoryAt(207, starts));   // 1px 容差
+        assertEquals(2, EmojiGridPolicy.categoryAt(800, starts));
+        assertEquals(3, EmojiGridPolicy.categoryAt(5000, starts));
+        assertEquals(0, EmojiGridPolicy.categoryAt(100, new int[0]));
     }
 
     @Test
-    public void emptyPageStillHasOneColumn() {
-        assertEquals(1, EmojiGridPolicy.columns(0, false, 8, 4));
-        assertEquals(8, EmojiGridPolicy.columns(0, true, 8, 4));
+    public void invalidColumnCountIsTreatedAsOne() {
+        assertEquals(3, EmojiGridPolicy.rows(3, 0));
+        assertArrayEquals(new int[]{2, 0}, EmojiGridPolicy.cell(2, 0));
     }
 }

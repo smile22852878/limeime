@@ -217,7 +217,7 @@ public class LIMEService extends InputMethodService
     private boolean mEmojiKeyboardShown;
     private boolean mEmojiSourceWasEnglish = true;
     private View mEmojiKeyboardView = null;
-    private HorizontalScrollView mEmojiScroll = null;
+    private android.widget.ScrollView mEmojiScroll = null;   // 自訂版：改為上下滑動
     private LinearLayout mEmojiPages = null;
     private LinearLayout mEmojiRoot = null;
     private LinearLayout mEmojiBottomBar = null;
@@ -239,7 +239,6 @@ public class LIMEService extends InputMethodService
     private static final int EMOJI_PANEL_VERTICAL_PADDING_DP = 8;
     private static final int EMOJI_PAGE_CAPACITY = 32;
     private static final int EMOJI_GRID_COLUMNS = 8;
-    private static final int EMOJI_GRID_ROWS = 4;
     private static final int EMOJI_CATEGORY_TAB_WIDTH_DP = 56;
     private static final int EMOJI_CATEGORY_TAB_HEIGHT_DP = 46;
     private static final int EMOJI_CATEGORY_BOTTOM_BAR_HEIGHT_DP = 54;
@@ -281,7 +280,9 @@ public class LIMEService extends InputMethodService
     private static final String EXTRA_RECOGNIZED_TEXT = "recognized_text";
 
     private static final String[][] FALLBACK_EMOJI_CATEGORIES = {
-            {"😀", "😂", "😍", "🥰", "😘", "😭", "👍", "🙏", "👏", "🎉", "❤️", "✨", "🔥", "✅", "⭐", "💯"},
+            // 自訂版：預設「最近使用」補到 32 個，剛好填滿 4 列；實際用過的會排在前面。
+            {"😀", "😂", "😍", "🥰", "😘", "😭", "👍", "🙏", "👏", "🎉", "❤️", "✨", "🔥", "✅", "⭐", "💯",
+                    "😊", "🤣", "😅", "😉", "😎", "🤔", "🥺", "😴", "😡", "😱", "🙌", "💪", "👌", "🎂", "🌹", "💕"},
             {"😀", "😃", "😄", "😁", "😆", "😅", "🤣", "😂", "🙂", "🙃", "😉", "😊", "😇", "🥰", "😍", "😘",
                     "😋", "😛", "😜", "🤪", "🤨", "🧐", "🤓", "😎", "🥳", "😏", "😒", "😔", "😢", "😭", "😤", "😱"},
             {"👋", "🤚", "🖐", "✋", "🖖", "👌", "🤌", "🤏", "✌", "🤞", "🫰", "🤟", "🤘", "🤙", "👈", "👉",
@@ -2757,19 +2758,20 @@ public class LIMEService extends InputMethodService
         mEmojiRoot.addView(mEmojiSearchField, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(EMOJI_SEARCH_FIELD_HEIGHT_DP)));
 
-        mEmojiScroll = new HorizontalScrollView(mThemeContext);
+        // 自訂版：表情改為上下滑動（類似 Gboard），各分類依序往下排。
+        mEmojiScroll = new android.widget.ScrollView(mThemeContext);
         mEmojiScroll.setFillViewport(false);
-        mEmojiScroll.setHorizontalScrollBarEnabled(false);
+        mEmojiScroll.setVerticalScrollBarEnabled(false);
         mEmojiScroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
         mEmojiPages = new LinearLayout(mThemeContext);
-        mEmojiPages.setOrientation(LinearLayout.HORIZONTAL);
-        mEmojiScroll.addView(mEmojiPages, new HorizontalScrollView.LayoutParams(
-                HorizontalScrollView.LayoutParams.WRAP_CONTENT,
-                HorizontalScrollView.LayoutParams.WRAP_CONTENT));
+        mEmojiPages.setOrientation(LinearLayout.VERTICAL);
+        mEmojiScroll.addView(mEmojiPages, new android.widget.ScrollView.LayoutParams(
+                android.widget.ScrollView.LayoutParams.MATCH_PARENT,
+                android.widget.ScrollView.LayoutParams.WRAP_CONTENT));
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             mEmojiScroll.setOnScrollChangeListener((v, scrollX, scrollY, oldScrollX, oldScrollY) -> {
                 if (!mEmojiSearchMode) {
-                    updateEmojiCategoryHighlight(categoryIndexForEmojiScroll(scrollX));
+                    updateEmojiCategoryHighlight(categoryIndexForEmojiScroll(scrollY));
                 }
             });
         }
@@ -2910,7 +2912,7 @@ public class LIMEService extends InputMethodService
             updateEmojiCategoryHighlight(-1);
             if (mEmojiScroll != null) {
                 final int offset = getEmojiCategoryStartOffset(mEmojiCategoryIndex);
-                mEmojiScroll.post(() -> mEmojiScroll.scrollTo(offset, 0));
+                mEmojiScroll.post(() -> mEmojiScroll.scrollTo(0, offset));
             }
         }
     }
@@ -3086,46 +3088,38 @@ public class LIMEService extends InputMethodService
         mEmojiSearchField.setBackground(makeRoundRect(colors.searchBackground, dp(26)));
     }
 
+    /**
+     * 自訂版：加入一個分類區塊（上下滑動版）。每列 EMOJI_GRID_COLUMNS 個，由左到右排。
+     * @return 這個區塊的高度（像素），用來算各分類的捲動位置
+     */
     private int addEmojiSection(String[] emojis, int pageWidth, int categoryIndex) {
         GridLayout page = new GridLayout(mThemeContext);
         float emojiKeyboardSizeScale = getEmojiKeyboardSizeScale();
-        int keySize = Math.max(dp(scaleDp(42, emojiKeyboardSizeScale)), pageWidth / EMOJI_GRID_COLUMNS);
+        int columns = EMOJI_GRID_COLUMNS;
+        int keySize = pageWidth / columns;   // 剛好填滿寬度，不會被左右切掉
         int emojiGlyphSize = emojiPanelGlyphSize(emojiKeyboardSizeScale);
         int emojiCellHeight = dp(scaleDp(50, emojiKeyboardSizeScale));
+        int rowHeight = emojiCellHeight + dp(2);   // 上下各 1dp 間距
         int realCount = emojis == null ? 0 : emojis.length;
-        // 自訂版：最近使用頁（categoryIndex 0）由左到右排列，見 EmojiGridPolicy。
-        final boolean recentPage = categoryIndex == 0;
-        int columns = org.limeime.keyboard.EmojiGridPolicy.columns(
-                realCount, recentPage, EMOJI_GRID_COLUMNS, EMOJI_GRID_ROWS);
-        int visibleCellCount = Math.max(realCount, columns * EMOJI_GRID_ROWS);
         page.setColumnCount(columns);
-        page.setRowCount(EMOJI_GRID_ROWS);
+        page.setRowCount(Math.max(1, org.limeime.keyboard.EmojiGridPolicy.rows(realCount, columns)));
         page.setPadding(0, 0, 0, 0);
-        for (int i = 0; i < visibleCellCount; i++) {
-            boolean isRealEmoji = i < realCount;
-            TextView key = createEmojiControl(isRealEmoji ? emojis[i] : "•", emojiGlyphSize);
-            if (isRealEmoji) {
-                key.setOnClickListener(v -> commitEmoji(((TextView) v).getText().toString()));
-            } else {
-                key.setTextColor(Color.TRANSPARENT);
-                key.setAlpha(0.01f);
-                key.setOnClickListener(null);
-            }
-            int[] cell = org.limeime.keyboard.EmojiGridPolicy.cell(
-                    i, realCount, recentPage, EMOJI_GRID_COLUMNS, EMOJI_GRID_ROWS);
-            int row = cell[0];
-            int column = cell[1];
+        for (int i = 0; i < realCount; i++) {
+            TextView key = createEmojiControl(emojis[i], emojiGlyphSize);
+            key.setOnClickListener(v -> commitEmoji(((TextView) v).getText().toString()));
+            int[] cell = org.limeime.keyboard.EmojiGridPolicy.cell(i, columns);
             GridLayout.LayoutParams keyParams = new GridLayout.LayoutParams(
-                    GridLayout.spec(row),
-                    GridLayout.spec(column));
+                    GridLayout.spec(cell[0]),
+                    GridLayout.spec(cell[1]));
             keyParams.width = keySize;
             keyParams.height = emojiCellHeight;
             keyParams.setMargins(0, dp(1), 0, dp(1));
             page.addView(key, keyParams);
         }
-        int contentWidth = categoryIndex == 0 ? Math.max(pageWidth, keySize * columns) : keySize * columns;
-        mEmojiPages.addView(page, new LinearLayout.LayoutParams(contentWidth, LinearLayout.LayoutParams.WRAP_CONTENT));
-        return contentWidth;
+        int sectionHeight = org.limeime.keyboard.EmojiGridPolicy.sectionHeight(realCount, columns, rowHeight);
+        mEmojiPages.addView(page, new LinearLayout.LayoutParams(
+                keySize * columns, LinearLayout.LayoutParams.WRAP_CONTENT));
+        return sectionHeight;
     }
 
     private void updateEmojiCategoryHighlight(int categoryIndex) {
@@ -3151,7 +3145,7 @@ public class LIMEService extends InputMethodService
                     renderEmojiContent("");
                     if (mEmojiScroll != null) {
                         mEmojiScroll.post(() -> mEmojiScroll.smoothScrollTo(
-                                getEmojiCategoryStartOffset(index), 0));
+                                0, getEmojiCategoryStartOffset(index)));
                     }
                     updateEmojiCategoryHighlight(-1);
                 });
@@ -3210,36 +3204,16 @@ public class LIMEService extends InputMethodService
         return Math.round(dpValue * Math.max(0.8f, Math.min(1.2f, keyboardSizeScale)));
     }
 
-    private int getEmojiCategoryStartPage(int categoryIndex) {
-        if (mEmojiCategoryPageStarts == null || mEmojiCategoryPageStarts.length == 0) {
-            return Math.max(0, categoryIndex);
-        }
-        int safeIndex = Math.max(0, Math.min(categoryIndex, mEmojiCategoryPageStarts.length - 1));
-        return mEmojiCategoryPageStarts[safeIndex];
-    }
-
     private int getEmojiCategoryStartOffset(int categoryIndex) {
         if (mEmojiCategoryStartOffsets == null || mEmojiCategoryStartOffsets.length == 0) {
-            return getEmojiCategoryStartPage(categoryIndex) * getEmojiPageWidth();
+            return 0;   // 尚未排版
         }
         int safeIndex = Math.max(0, Math.min(categoryIndex, mEmojiCategoryStartOffsets.length - 1));
         return mEmojiCategoryStartOffsets[safeIndex];
     }
 
-    private int categoryIndexForEmojiScroll(int scrollX) {
-        if (mEmojiCategoryStartOffsets == null || mEmojiCategoryStartOffsets.length == 0) {
-            int pageWidth = getEmojiPageWidth();
-            return pageWidth > 0 ? Math.round((float) scrollX / (float) pageWidth) : 0;
-        }
-        int active = 0;
-        for (int i = 0; i < mEmojiCategoryStartOffsets.length; i++) {
-            if (mEmojiCategoryStartOffsets[i] <= scrollX + 1) {
-                active = i;
-            } else {
-                break;
-            }
-        }
-        return active;
+    private int categoryIndexForEmojiScroll(int scrollY) {
+        return org.limeime.keyboard.EmojiGridPolicy.categoryAt(scrollY, mEmojiCategoryStartOffsets);
     }
 
     private View createEmojiCategoryIcon(int categoryIndex) {
