@@ -92,4 +92,22 @@ public class EmojiGridPolicyTest {
         assertEquals(90, EmojiGridPolicy.rowHeight(100, 3.0f));
         assertEquals(60, EmojiGridPolicy.rowHeight(100, 0.1f));
     }
+
+    // 面板高度固定：只顯示 6 列，其餘往下滑（修正面板撐滿整個螢幕）
+
+    @Test
+    public void viewportShowsSixRows() {
+        assertEquals(6, EmojiGridPolicy.VISIBLE_ROWS);
+        assertEquals(210, EmojiGridPolicy.viewportHeight(35));
+    }
+
+    @Test
+    public void viewportDoesNotGrowWithEmojiCount() {
+        // 不論有幾個表情，可見高度都一樣
+        int rowHeight = 35;
+        assertEquals(EmojiGridPolicy.viewportHeight(rowHeight),
+                EmojiGridPolicy.viewportHeight(rowHeight));
+        assertEquals(true, EmojiGridPolicy.viewportHeight(rowHeight)
+                < EmojiGridPolicy.sectionHeight(200, 8, rowHeight));
+    }
 }

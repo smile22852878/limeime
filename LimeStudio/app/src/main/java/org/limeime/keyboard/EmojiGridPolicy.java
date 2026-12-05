@@ -12,7 +12,15 @@ public final class EmojiGridPolicy {
     /** 表情字級 ÷ 欄寬，量自三星鍵盤（表情約佔欄寬 55%，字級約 47%）。 */
     static final float GLYPH_SIZE_RATIO = 0.47f;
 
+    /** 一次看得到幾列（同三星鍵盤），其餘往下滑。 */
+    public static final int VISIBLE_ROWS = 6;
+
     private EmojiGridPolicy() {}
+
+    /** 表情區固定高度：VISIBLE_ROWS 列。避免面板隨表情數量撐高到整個螢幕。 */
+    public static int viewportHeight(int rowHeight) {
+        return rowHeight * VISIBLE_ROWS;
+    }
 
     /** 每列高度（像素），依欄寬與「鍵盤大小」設定（限制在 0.8～1.2）。 */
     public static int rowHeight(int columnWidth, float keyboardSizeScale) {

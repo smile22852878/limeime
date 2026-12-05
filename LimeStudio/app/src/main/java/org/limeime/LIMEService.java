@@ -2879,10 +2879,12 @@ public class LIMEService extends InputMethodService
             mEmojiSearchField.setLayoutParams(searchParams);
         }
         if (mEmojiScroll != null) {
+            // 自訂版：表情區固定 6 列高，其餘往下滑（否則上下滑動版會把面板撐滿整個螢幕）。
             LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    0);
-            scrollParams.weight = mEmojiSearchMode ? 0 : 1;
+                    mEmojiSearchMode ? 0 : org.limeime.keyboard.EmojiGridPolicy.viewportHeight(
+                            currentEmojiRowHeight()));
+            scrollParams.weight = 0;
             scrollParams.topMargin = mEmojiSearchMode ? 0 : dp(8);
             mEmojiScroll.setLayoutParams(scrollParams);
             mEmojiScroll.setVisibility(mEmojiSearchMode ? View.GONE : View.VISIBLE);
@@ -3092,6 +3094,12 @@ public class LIMEService extends InputMethodService
      * 自訂版：加入一個分類區塊（上下滑動版）。每列 EMOJI_GRID_COLUMNS 個，由左到右排。
      * @return 這個區塊的高度（像素），用來算各分類的捲動位置
      */
+    /** 自訂版：表情每列高度（與 addEmojiSection 相同算法）。 */
+    private int currentEmojiRowHeight() {
+        return org.limeime.keyboard.EmojiGridPolicy.rowHeight(
+                getEmojiPageWidth() / EMOJI_GRID_COLUMNS, getEmojiKeyboardSizeScale());
+    }
+
     private int addEmojiSection(String[] emojis, int pageWidth, int categoryIndex) {
         GridLayout page = new GridLayout(mThemeContext);
         float emojiKeyboardSizeScale = getEmojiKeyboardSizeScale();
