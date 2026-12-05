@@ -54,7 +54,12 @@ jobs:
           KEYSTORE="$RUNNER_TEMP/lime-custom.jks"
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "Using fixed signing key from repository secrets."
-            echo "$KEYSTORE_BASE64" | base64 -d > "$KEYSTORE"
+            # 只需設定 LIME_KEYSTORE_BASE64 與 LIME_KEYSTORE_PASSWORD；
+            # 別名預設 limecustom，金鑰密碼預設與 keystore 密碼相同。
+            KEYSTORE_PASSWORD=$(printf '%s' "$KEYSTORE_PASSWORD" | tr -d ' \n\r')
+            KEY_ALIAS="${KEY_ALIAS:-limecustom}"
+            KEY_PASSWORD="${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+            echo "$KEYSTORE_BASE64" | tr -d ' \n\r' | base64 -d > "$KEYSTORE"
           else
             echo "::warning::No signing secrets set. Using a temporary key; the next build cannot update this one in place."
             KEYSTORE_PASSWORD=temporary
