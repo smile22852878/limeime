@@ -7,7 +7,26 @@ package org.limeime.keyboard;
  */
 public final class EmojiGridPolicy {
 
+    /** 列高 ÷ 欄寬，量自三星鍵盤表情面板（約 78px ÷ 104px）。 */
+    static final float ROW_HEIGHT_RATIO = 0.75f;
+    /** 表情字級 ÷ 欄寬，量自三星鍵盤（表情約佔欄寬 55%，字級約 47%）。 */
+    static final float GLYPH_SIZE_RATIO = 0.47f;
+
     private EmojiGridPolicy() {}
+
+    /** 每列高度（像素），依欄寬與「鍵盤大小」設定（限制在 0.8～1.2）。 */
+    public static int rowHeight(int columnWidth, float keyboardSizeScale) {
+        return Math.round(columnWidth * ROW_HEIGHT_RATIO * clampScale(keyboardSizeScale));
+    }
+
+    /** 表情字級（像素）。 */
+    public static int glyphTextSize(int columnWidth, float keyboardSizeScale) {
+        return Math.round(columnWidth * GLYPH_SIZE_RATIO * clampScale(keyboardSizeScale));
+    }
+
+    private static float clampScale(float scale) {
+        return Math.max(0.8f, Math.min(1.2f, scale));
+    }
 
     /** count 個表情需要幾列。 */
     public static int rows(int count, int columns) {

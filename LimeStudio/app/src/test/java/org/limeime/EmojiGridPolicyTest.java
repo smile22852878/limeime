@@ -59,4 +59,37 @@ public class EmojiGridPolicyTest {
         assertEquals(3, EmojiGridPolicy.rows(3, 0));
         assertArrayEquals(new int[]{2, 0}, EmojiGridPolicy.cell(2, 0));
     }
+
+    // 比例參考三星鍵盤：列高 ≈ 欄寬 × 0.75、表情字級 ≈ 欄寬 × 0.47
+
+    @Test
+    public void rowHeightFollowsSamsungRatio() {
+        assertEquals(75, EmojiGridPolicy.rowHeight(100, 1.0f));
+        assertEquals(36, EmojiGridPolicy.rowHeight(48, 1.0f));
+    }
+
+    @Test
+    public void glyphSizeFollowsSamsungRatio() {
+        assertEquals(47, EmojiGridPolicy.glyphTextSize(100, 1.0f));
+        assertEquals(23, EmojiGridPolicy.glyphTextSize(48, 1.0f));
+    }
+
+    @Test
+    public void rowIsShorterThanColumnAndGlyphFitsInRow() {
+        for (int w = 30; w <= 200; w++) {
+            int row = EmojiGridPolicy.rowHeight(w, 1.0f);
+            int glyph = EmojiGridPolicy.glyphTextSize(w, 1.0f);
+            assertEquals(true, row < w);
+            assertEquals(true, glyph < row);
+        }
+    }
+
+    @Test
+    public void keyboardSizeSettingScalesWithinLimits() {
+        assertEquals(90, EmojiGridPolicy.rowHeight(100, 1.2f));
+        assertEquals(60, EmojiGridPolicy.rowHeight(100, 0.8f));
+        // 超出 0.8～1.2 的設定值會被限制
+        assertEquals(90, EmojiGridPolicy.rowHeight(100, 3.0f));
+        assertEquals(60, EmojiGridPolicy.rowHeight(100, 0.1f));
+    }
 }

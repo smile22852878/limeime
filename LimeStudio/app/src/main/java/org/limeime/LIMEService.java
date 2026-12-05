@@ -3097,23 +3097,23 @@ public class LIMEService extends InputMethodService
         float emojiKeyboardSizeScale = getEmojiKeyboardSizeScale();
         int columns = EMOJI_GRID_COLUMNS;
         int keySize = pageWidth / columns;   // 剛好填滿寬度，不會被左右切掉
-        int emojiGlyphSize = emojiPanelGlyphSize(emojiKeyboardSizeScale);
-        int emojiCellHeight = dp(scaleDp(50, emojiKeyboardSizeScale));
-        int rowHeight = emojiCellHeight + dp(2);   // 上下各 1dp 間距
+        // 比例參考三星鍵盤：列高與表情大小都依欄寬計算（見 EmojiGridPolicy）。
+        int rowHeight = org.limeime.keyboard.EmojiGridPolicy.rowHeight(keySize, emojiKeyboardSizeScale);
+        int emojiGlyphPx = org.limeime.keyboard.EmojiGridPolicy.glyphTextSize(keySize, emojiKeyboardSizeScale);
         int realCount = emojis == null ? 0 : emojis.length;
         page.setColumnCount(columns);
         page.setRowCount(Math.max(1, org.limeime.keyboard.EmojiGridPolicy.rows(realCount, columns)));
         page.setPadding(0, 0, 0, 0);
         for (int i = 0; i < realCount; i++) {
-            TextView key = createEmojiControl(emojis[i], emojiGlyphSize);
+            TextView key = createEmojiControl(emojis[i], 0);
+            key.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, emojiGlyphPx);
             key.setOnClickListener(v -> commitEmoji(((TextView) v).getText().toString()));
             int[] cell = org.limeime.keyboard.EmojiGridPolicy.cell(i, columns);
             GridLayout.LayoutParams keyParams = new GridLayout.LayoutParams(
                     GridLayout.spec(cell[0]),
                     GridLayout.spec(cell[1]));
             keyParams.width = keySize;
-            keyParams.height = emojiCellHeight;
-            keyParams.setMargins(0, dp(1), 0, dp(1));
+            keyParams.height = rowHeight;
             page.addView(key, keyParams);
         }
         int sectionHeight = org.limeime.keyboard.EmojiGridPolicy.sectionHeight(realCount, columns, rowHeight);
