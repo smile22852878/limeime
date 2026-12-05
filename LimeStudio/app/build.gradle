@@ -48,7 +48,8 @@ android {
     }
     compileSdkVersion 37
     defaultConfig {
-        applicationId "org.limeime"
+        // 自訂版：使用不同套件名稱，可與官方版（org.limeime）並存。
+        applicationId "org.limeime.custom"
 
         minSdkVersion 25
         targetSdkVersion 37

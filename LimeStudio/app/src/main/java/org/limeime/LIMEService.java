@@ -2296,7 +2296,8 @@ public class LIMEService extends InputMethodService
         } else if (primaryCode == LIMEBaseKeyboard.KEYCODE_LEFT) {
             keyDownUp(KeyEvent.KEYCODE_DPAD_LEFT, hasCandidatesShown);
         } else if (primaryCode == LIMEKeyboardView.KEYCODE_OPTIONS) {
-            handleOptions();
+            // 自訂版：鍵盤圖示長按 → 系統輸入法選擇
+            runLongPressAction(primaryCode);
         } else if (primaryCode == LIMEBaseKeyboard.KEYCODE_ONE_HAND_RESTORE) {
             // Issue #169: chevron tap restores full width by setting the integrated
             // portrait mode back to standard, persisted (spec).
@@ -2306,7 +2307,8 @@ public class LIMEService extends InputMethodService
             invalidateStartupConfigSnapshot();
             applyGeometryChangeInPlace();
         } else if (primaryCode == LIMEKeyboardView.KEYCODE_SPACE_LONGPRESS) {
-            showIMPicker();
+            // 自訂版：空白鍵長按 → 舊版樣式 LIME 選單
+            runLongPressAction(primaryCode);
         } else if (primaryCode == KEYCODE_SWITCH_TO_SYMBOL_MODE && mInputView != null) { //->symbol keyboard
             switchKeyboard(primaryCode);
         } else if (primaryCode == LIMEKeyboardView.KEYCODE_PHONE_SIMPLE_LONGPRESS && mInputView != null) {
@@ -3702,12 +3704,150 @@ public class LIMEService extends InputMethodService
 
 
     /**
-     * Add by Jeremy '10, 3, 24 for options menu in soft keyboard
+     * 自訂版：LIME 選單一律使用舊版樣式（空白鍵長按、鍵盤上滑都會走這裡）。
      */
-
     private void handleOptions() {
+        showClassicOptionsMenu();
+    }
+
+    /** 自訂版：依 KeyboardLongPressPolicy 執行長按動作。 */
+    private void runLongPressAction(int primaryCode) {
+        switch (org.limeime.keyboard.KeyboardLongPressPolicy.actionFor(primaryCode)) {
+            case org.limeime.keyboard.KeyboardLongPressPolicy.ACTION_SYSTEM_IME_PICKER:
+                InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+                if (imm != null) imm.showInputMethodPicker();
+                break;
+            case org.limeime.keyboard.KeyboardLongPressPolicy.ACTION_LIME_MENU:
+                handleOptions();
+                break;
+            default:
+                break;
+        }
+    }
+
+    /**
+     * 自訂版：舊版樣式 LIME 選單（簡單清單 + 取消）。
+     * 項目順序與「分離鍵盤」規則見 ClassicMenuPolicy。
+     */
+    private void showClassicOptionsMenu() {
         if (DEBUG)
-            Log.i(TAG, "handleOptions()");
+            Log.i(TAG, "showClassicOptionsMenu()");
+
+        // Check if Looper is available (not in test environment)
+        if (Looper.myLooper() == null || mInputView == null) {
+            Log.w(TAG, "showClassicOptionsMenu(): no Looper or input view, skipping dialog");
+            return;
+        }
+
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        final boolean isLandScape = dm.widthPixels > dm.heightPixels;
+        final boolean isTablet = getResources().getConfiguration().smallestScreenWidthDp >= 600;
+        final boolean hasSplitOption = org.limeime.keyboard.ClassicMenuPolicy.hasSplitOption(
+                mKeyboardSwitcher.isNumpadKeyboard());
+        final boolean splitActive = org.limeime.keyboard.ClassicMenuPolicy.splitActive(
+                isTablet, isLandScape, mLIMEPref.getPhonePortraitKeyboardMode(),
+                mLIMEPref.getPhoneLandscapeSplit(), mSplitKeyboard);
+
+        final int[] items = org.limeime.keyboard.ClassicMenuPolicy.items(hasSplitOption);
+        CharSequence[] labels = new CharSequence[items.length];
+        for (int i = 0; i < items.length; i++) {
+            labels[i] = getClassicMenuLabel(items[i], splitActive);
+        }
+
+        AlertDialog.Builder builder = createClassicDialogBuilder();
+        builder.setCancelable(true);
+        builder.setIcon(R.drawable.logo);
+        builder.setTitle(getResources().getString(R.string.ime_name));
+        builder.setNegativeButton(android.R.string.cancel, null);
+        builder.setItems(labels, (di, position) -> {
+            di.dismiss();
+            switch (items[position]) {
+                case org.limeime.keyboard.ClassicMenuPolicy.ITEM_SETTINGS:
+                    launchPreference();
+                    break;
+                case org.limeime.keyboard.ClassicMenuPolicy.ITEM_HAN_CONVERT:
+                    showHanConvertPicker();
+                    break;
+                case org.limeime.keyboard.ClassicMenuPolicy.ITEM_LIME_IM_PICKER:
+                    showIMPicker();
+                    break;
+                case org.limeime.keyboard.ClassicMenuPolicy.ITEM_SYSTEM_IM_PICKER:
+                    InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+                    if (imm != null) imm.showInputMethodPicker();
+                    break;
+                case org.limeime.keyboard.ClassicMenuPolicy.ITEM_SPLIT_KEYBOARD:
+                    toggleClassicSplitKeyboard(isTablet, isLandScape);
+                    break;
+                case org.limeime.keyboard.ClassicMenuPolicy.ITEM_VOICE_INPUT:
+                    startVoiceInput();
+                    break;
+                default:
+                    break;
+            }
+        });
+
+        mOptionsDialog = builder.create();
+        Window window = mOptionsDialog.getWindow();
+        if (window == null) return;
+        WindowManager.LayoutParams lp = window.getAttributes();
+        lp.token = mInputView.getWindowToken();
+        lp.type = WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG;
+        window.setAttributes(lp);
+        window.addFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
+        mOptionsDialog.show();
+    }
+
+    private CharSequence getClassicMenuLabel(int item, boolean splitActive) {
+        switch (item) {
+            case org.limeime.keyboard.ClassicMenuPolicy.ITEM_SETTINGS:
+                return getString(R.string.lime_setting_preference);
+            case org.limeime.keyboard.ClassicMenuPolicy.ITEM_HAN_CONVERT:
+                return getString(R.string.han_convert_option_list);
+            case org.limeime.keyboard.ClassicMenuPolicy.ITEM_LIME_IM_PICKER:
+                return getString(R.string.keyboard_list);
+            case org.limeime.keyboard.ClassicMenuPolicy.ITEM_SYSTEM_IM_PICKER:
+                return getString(R.string.input_method);
+            case org.limeime.keyboard.ClassicMenuPolicy.ITEM_SPLIT_KEYBOARD:
+                return getString(splitActive ? R.string.merge_keyboard : R.string.split_keyboard);
+            case org.limeime.keyboard.ClassicMenuPolicy.ITEM_VOICE_INPUT:
+                return getString(R.string.voice_input);
+            default:
+                return "";
+        }
+    }
+
+    /** 自訂版：按下舊版選單的「分離鍵盤／合併鍵盤」。 */
+    private void toggleClassicSplitKeyboard(boolean isTablet, boolean isLandScape) {
+        if (isTablet) {
+            int next = org.limeime.keyboard.ClassicMenuPolicy.nextTabletSplit(mSplitKeyboard, isLandScape);
+            mSplitKeyboard = next;
+            mLIMEPref.setSplitKeyboard(next);
+        } else if (isLandScape) {
+            mLIMEPref.setPhoneLandscapeSplit(!mLIMEPref.getPhoneLandscapeSplit());
+        } else {
+            mLIMEPref.setPhonePortraitKeyboardMode(org.limeime.keyboard.ClassicMenuPolicy
+                    .nextPortraitMode(mLIMEPref.getPhonePortraitKeyboardMode()));
+        }
+        invalidateStartupConfigSnapshot();
+        applyGeometryChangeInPlace();
+    }
+
+    /** 自訂版：舊版選單使用系統原生對話框樣式（與 v6.1 之前相同）。 */
+    private AlertDialog.Builder createClassicDialogBuilder() {
+        if (isEffectiveDarkTheme()) {
+            return new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert);
+        }
+        return new AlertDialog.Builder(this, android.R.style.Theme_Material_Light_Dialog_Alert);
+    }
+
+    /**
+     * Add by Jeremy '10, 3, 24 for options menu in soft keyboard
+     * 自訂版：新版面板保留於此（目前未使用），需要時把 handleOptions() 改回呼叫它即可。
+     */
+    @SuppressWarnings("unused")
+    private void showModernOptionsPanel() {
+        if (DEBUG)
+            Log.i(TAG, "showModernOptionsPanel()");
 
         // Check if Looper is available (not in test environment)
         if (Looper.myLooper() == null) {
