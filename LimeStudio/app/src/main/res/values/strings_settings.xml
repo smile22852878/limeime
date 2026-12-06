@@ -81,6 +81,8 @@
     <string name="candidate_clipboard_button">開啟剪貼簿</string>
     <!-- 自訂版：剪貼簿面板 -->
     <string name="clipboard_title">剪貼簿</string>
+    <string name="emoji_search_button">搜尋表情符號</string>
+    <string name="emoji_backspace_button">刪除</string>
     <string name="clipboard_back_to_keyboard">回到鍵盤</string>
     <string name="clipboard_clear">清除</string>
     <string name="clipboard_clear_confirm">要清除所有未釘選的項目嗎？釘選的會保留。</string>

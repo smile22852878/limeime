@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 自訂版顏色 -->
+<resources>
+    <color name="ic_launcher_dragon_background">#E8F8D8</color>
+</resources>

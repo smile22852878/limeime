@@ -17,6 +17,16 @@ public final class ToolbarButtonStyle {
         return 0xFF000000 | (r << 16) | (g << 8) | b;
     }
 
+    /** 選中的按鈕：圓形底改用圖示顏色（反白）。 */
+    public static int selectedCircleColor(int barBackground, int iconColor) {
+        return 0xFF000000 | (iconColor & 0x00FFFFFF);
+    }
+
+    /** 選中的按鈕：圖示改用背景顏色，並且不透明。 */
+    public static int selectedIconColor(int barBackground, int iconColor) {
+        return 0xFF000000 | (barBackground & 0x00FFFFFF);
+    }
+
     /** 圓的直徑：按鈕較短邊扣掉兩側留白。 */
     public static int circleDiameter(int width, int height, int margin) {
         return Math.max(0, Math.min(width, height) - 2 * margin);

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 自訂版：小龍 App 圖示（Android 8 以上的自適應圖示） -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_dragon_background" />
+    <foreground android:drawable="@mipmap/ic_launcher_dragon_foreground" />
+</adaptive-icon>

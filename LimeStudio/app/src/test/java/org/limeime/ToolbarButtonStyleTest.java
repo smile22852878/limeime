@@ -36,4 +36,13 @@ public class ToolbarButtonStyleTest {
         assertEquals(36, ToolbarButtonStyle.circleDiameter(60, 44, 4));
         assertEquals(0, ToolbarButtonStyle.circleDiameter(4, 4, 4));
     }
+
+    @Test
+    public void selectedButtonInvertsColors() {
+        // 選中：圓形底用圖示顏色，圖示改用背景顏色（同三星「目前所在頁」）
+        assertEquals(0xFF202124, ToolbarButtonStyle.selectedCircleColor(0xFFFFFFFF, 0xFF202124));
+        assertEquals(0xFFFFFFFF, ToolbarButtonStyle.selectedIconColor(0xFFFFFFFF, 0xFF202124));
+        // 背景半透明時，選中的圖示顏色仍要不透明
+        assertEquals(0xFF, ToolbarButtonStyle.selectedIconColor(0x40E9EAEC, 0xFF202124) >>> 24);
+    }
 }

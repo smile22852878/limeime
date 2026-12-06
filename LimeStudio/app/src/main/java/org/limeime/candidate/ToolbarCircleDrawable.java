@@ -10,11 +10,11 @@ import android.graphics.drawable.Drawable;
 /**
  * 自訂版：工具按鈕的圓形底。不論按鈕長寬比，都畫正圓並置中。
  */
-final class ToolbarCircleDrawable extends Drawable {
+public final class ToolbarCircleDrawable extends Drawable {
     private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final int mMarginPx;
 
-    ToolbarCircleDrawable(int color, int marginPx) {
+    public ToolbarCircleDrawable(int color, int marginPx) {
         mPaint.setColor(color);
         mMarginPx = marginPx;
     }

@@ -220,7 +220,9 @@ public class LIMEService extends InputMethodService
     private android.widget.ScrollView mEmojiScroll = null;   // 自訂版：改為上下滑動
     private LinearLayout mEmojiPages = null;
     private LinearLayout mEmojiRoot = null;
-    private LinearLayout mEmojiBottomBar = null;
+    private LinearLayout mEmojiBottomBar = null;   // 自訂版：改為第二排（搜尋＋分類）
+    private FrameLayout mEmojiGridFrame = null;     // 自訂版：表情區＋浮動刪除鍵
+    private View mEmojiTopBar = null;               // 自訂版：第一排（鍵盤／表情／剪貼簿）
     private LinearLayout mEmojiCategoryBar = null;
     private TextView mEmojiSearchField = null;
     private TextView mEmojiAbcButton = null;
@@ -2666,7 +2668,9 @@ public class LIMEService extends InputMethodService
         // 自訂版：表情與剪貼簿共用同一個面板外框，打開表情時切回表情內容。
         if (mClipboardRoot != null) mClipboardRoot.setVisibility(View.GONE);
         if (mEmojiRoot != null) mEmojiRoot.setVisibility(View.VISIBLE);
-        mEmojiSourceWasEnglish = mEnglishOnly;
+        // 從剪貼簿切過來時面板已開著，不要覆蓋開面板前記下的鍵盤狀態。
+        final boolean switchingFromClipboard = mEmojiKeyboardShown;
+        if (!switchingFromClipboard) mEmojiSourceWasEnglish = mEnglishOnly;
         mEmojiKeyboardShown = true;
         mEmojiCategoryIndex = 0;
         mEmojiSearchFocused = false;
@@ -2676,7 +2680,9 @@ public class LIMEService extends InputMethodService
         }
         updateEmojiAbcButtonLabel();
         clearComposing(true);
-        mInputCandidateStripVisibilityBeforeEmoji = getInputCandidateStripVisibility();
+        if (!switchingFromClipboard) {
+            mInputCandidateStripVisibilityBeforeEmoji = getInputCandidateStripVisibility();
+        }
         hideCandidateView();
         setInputCandidateStripVisibility(View.GONE);
         if (mEmojiKeyboardView != null) {
@@ -2712,14 +2718,24 @@ public class LIMEService extends InputMethodService
         if (mEmojiRoot != null) mEmojiRoot.setVisibility(View.GONE);
         mClipboardRoot.setVisibility(View.VISIBLE);
 
-        mEmojiSourceWasEnglish = mEnglishOnly;
+        // 從表情切過來時面板已開著，不要覆蓋開面板前記下的鍵盤狀態。
+        final boolean switchingFromEmoji = mEmojiKeyboardShown;
+        if (!switchingFromEmoji) mEmojiSourceWasEnglish = mEnglishOnly;
         mEmojiKeyboardShown = true;
         mEmojiSearchFocused = false;
         mEmojiSearchMode = false;
+        clearEmojiSearchCandidates();
         clearComposing(true);
-        mInputCandidateStripVisibilityBeforeEmoji = getInputCandidateStripVisibility();
+        if (!switchingFromEmoji) {
+            mInputCandidateStripVisibilityBeforeEmoji = getInputCandidateStripVisibility();
+        }
         hideCandidateView();
         setInputCandidateStripVisibility(View.GONE);
+        ViewGroup.LayoutParams panelParams = mEmojiKeyboardView.getLayoutParams();
+        if (panelParams != null && panelParams.height != ViewGroup.LayoutParams.WRAP_CONTENT) {
+            panelParams.height = ViewGroup.LayoutParams.WRAP_CONTENT;   // 離開表情搜尋時的高度
+            mEmojiKeyboardView.setLayoutParams(panelParams);
+        }
         mEmojiKeyboardView.setVisibility(View.VISIBLE);
         mClipboardCategory = org.limeime.clipboard.ClipboardHistory.ALL;
         renderClipboardItems();
@@ -2739,26 +2755,9 @@ public class LIMEService extends InputMethodService
         container.addView(mClipboardRoot, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
 
-        // 標題列：[鍵盤] 剪貼簿 ............ [清除]
-        LinearLayout header = new LinearLayout(mThemeContext);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        android.widget.ImageView back = createClipboardIconButton(R.drawable.ic_toolbar_keyboard, colors.iconText);
-        back.setContentDescription(getString(R.string.clipboard_back_to_keyboard));
-        back.setOnClickListener(v -> hideEmojiKeyboard());
-        header.addView(back, new LinearLayout.LayoutParams(dp(44), dp(44)));
-        TextView title = new TextView(mThemeContext);
-        title.setText(R.string.clipboard_title);
-        title.setTextSize(16);
-        title.setTextColor(colors.searchText);
-        title.setPadding(dp(8), 0, 0, 0);
-        header.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        android.widget.ImageView clear = createClipboardIconButton(R.drawable.ic_toolbar_trash, colors.iconText);
-        clear.setContentDescription(getString(R.string.clipboard_clear));
-        clear.setOnClickListener(v -> confirmClearClipboard());
-        header.addView(clear, new LinearLayout.LayoutParams(dp(44), dp(44)));
-        mClipboardRoot.addView(header, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(44)));
+        // 第一排：與表情面板相同（鍵盤／表情／剪貼簿）
+        mClipboardRoot.addView(buildPanelTopBar(false), new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(PANEL_TOP_BAR_HEIGHT_DP)));
 
         // 分類頁籤：全部／電話／網址／電子郵件
         String[] labels = getResources().getStringArray(R.array.clipboard_tabs);
@@ -2780,6 +2779,11 @@ public class LIMEService extends InputMethodService
             tabs.addView(tab, new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, dp(40)));
         }
+        tabs.addView(new View(mThemeContext), new LinearLayout.LayoutParams(0, dp(40), 1f));
+        android.widget.ImageView clear = createClipboardIconButton(R.drawable.ic_toolbar_trash, colors.iconText);
+        clear.setContentDescription(getString(R.string.clipboard_clear));
+        clear.setOnClickListener(v -> confirmClearClipboard());
+        tabs.addView(clear, new LinearLayout.LayoutParams(dp(44), dp(40)));
         mClipboardRoot.addView(tabs, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(40)));
 
@@ -2797,6 +2801,70 @@ public class LIMEService extends InputMethodService
                 org.limeime.keyboard.EmojiGridPolicy.viewportHeight(currentEmojiRowHeight()));
         scrollParams.topMargin = dp(4);
         mClipboardRoot.addView(scroll, scrollParams);
+    }
+
+    private static final int PANEL_TOP_BAR_HEIGHT_DP = 48;
+
+    /**
+     * 自訂版：表情與剪貼簿共用的第一排（三星版型）：[⌨ 回到鍵盤] [😊 表情] [📋 剪貼簿]。
+     * 目前所在的頁面按鈕反白。
+     */
+    private View buildPanelTopBar(boolean emojiSelected) {
+        int barColor = getKeyboardBackgroundColorForCurrentTheme();
+        int iconColor = currentEmojiPanelColors().iconText;
+        LinearLayout bar = new LinearLayout(mThemeContext);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+
+        View keyboard = createPanelTopButton(R.drawable.ic_toolbar_keyboard, false, barColor, iconColor);
+        keyboard.setContentDescription(getString(R.string.clipboard_back_to_keyboard));
+        keyboard.setOnClickListener(v -> hideEmojiKeyboard());
+        View emoji = createPanelTopButton(R.drawable.ic_toolbar_emoji, emojiSelected, barColor, iconColor);
+        emoji.setContentDescription(getString(R.string.candidate_emoji_button));
+        emoji.setOnClickListener(v -> { if (!emojiSelected) showEmojiKeyboard(); });
+        View clipboard = createPanelTopButton(R.drawable.ic_toolbar_clipboard, !emojiSelected, barColor, iconColor);
+        clipboard.setContentDescription(getString(R.string.candidate_clipboard_button));
+        clipboard.setOnClickListener(v -> { if (emojiSelected) showClipboardPanel(); });
+
+        for (View button : new View[]{keyboard, emoji, clipboard}) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(46), dp(46));
+            lp.setMargins(0, 0, dp(6), 0);
+            bar.addView(button, lp);
+        }
+        return bar;
+    }
+
+    private View createPanelTopButton(int iconRes, boolean selected, int barColor, int iconColor) {
+        int circle = selected
+                ? org.limeime.candidate.ToolbarButtonStyle.selectedCircleColor(barColor, iconColor)
+                : org.limeime.candidate.ToolbarButtonStyle.circleColor(barColor, iconColor);
+        int tint = selected
+                ? org.limeime.candidate.ToolbarButtonStyle.selectedIconColor(barColor, iconColor)
+                : iconColor;
+        android.widget.ImageView button = createClipboardIconButton(iconRes, tint);
+        button.setBackground(new org.limeime.candidate.ToolbarCircleDrawable(circle, dp(3)));
+        return button;
+    }
+
+    /** 自訂版：表情區右下角的浮動刪除鍵（同三星顏文字頁）。 */
+    private View createFloatingBackspace() {
+        int barColor = getKeyboardBackgroundColorForCurrentTheme();
+        int iconColor = currentEmojiPanelColors().iconText;
+        android.widget.ImageView button = createClipboardIconButton(R.drawable.ic_toolbar_backspace,
+                org.limeime.candidate.ToolbarButtonStyle.selectedIconColor(barColor, iconColor));
+        button.setBackground(new org.limeime.candidate.ToolbarCircleDrawable(
+                org.limeime.candidate.ToolbarButtonStyle.selectedCircleColor(barColor, iconColor), 0));
+        button.setContentDescription(getString(R.string.emoji_backspace_button));
+        button.setOnClickListener(v -> handleEmojiBackspace());
+        button.setElevation(dp(2));
+        return button;
+    }
+
+    private FrameLayout.LayoutParams floatingBackspaceParams() {
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(48), dp(48));
+        lp.gravity = Gravity.BOTTOM | Gravity.END;
+        lp.setMargins(0, 0, dp(6), dp(6));
+        return lp;
     }
 
     private android.widget.ImageView createClipboardIconButton(int iconRes, int color) {
@@ -2997,6 +3065,8 @@ public class LIMEService extends InputMethodService
         mEmojiScroll = null;
         mEmojiPages = null;
         mEmojiBottomBar = null;
+        mEmojiGridFrame = null;
+        mEmojiTopBar = null;
         mEmojiCategoryBar = null;
         mEmojiSearchField = null;
         mEmojiAbcButton = null;
@@ -3013,6 +3083,11 @@ public class LIMEService extends InputMethodService
         container.addView(mEmojiRoot, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT));
+
+        // 自訂版：第一排（三星版型）
+        mEmojiTopBar = buildPanelTopBar(true);
+        mEmojiRoot.addView(mEmojiTopBar, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(PANEL_TOP_BAR_HEIGHT_DP)));
 
         mEmojiSearchField = new TextView(mThemeContext);
         mEmojiSearchField.setTextSize(17);
@@ -3048,11 +3123,11 @@ public class LIMEService extends InputMethodService
                 }
             });
         }
-        LinearLayout.LayoutParams gridParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0);
-        gridParams.weight = 1;
-        gridParams.topMargin = dp(8);
-        mEmojiRoot.addView(mEmojiScroll, gridParams);
+        // 自訂版：表情區外包一層，右下角放浮動刪除鍵（第二排之後才加進面板）
+        mEmojiGridFrame = new FrameLayout(mThemeContext);
+        mEmojiGridFrame.addView(mEmojiScroll, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        mEmojiGridFrame.addView(createFloatingBackspace(), floatingBackspaceParams());
 
         float emojiKeyboardSizeScale = getEmojiKeyboardSizeScale();
         int emojiCategoryBottomBarHeight = dp(scaleDp(EMOJI_CATEGORY_BOTTOM_BAR_HEIGHT_DP, emojiKeyboardSizeScale));
@@ -3065,14 +3140,19 @@ public class LIMEService extends InputMethodService
                 LinearLayout.LayoutParams.MATCH_PARENT, emojiCategoryBottomBarHeight));
 
         int emojiSideControlWidth = dp(emojiSideControlWidthDp(emojiKeyboardSizeScale));
-        int emojiModeControlGlyphSize = emojiModeControlGlyphSize(emojiKeyboardSizeScale);
-        int emojiBackspaceGlyphSize = emojiBackspaceGlyphSize(emojiKeyboardSizeScale);
 
-        TextView abc = createEmojiControl("ABC", emojiModeControlGlyphSize);
-        mEmojiAbcButton = abc;
-        abc.setOnClickListener(v -> hideEmojiKeyboard());
-        mEmojiBottomBar.addView(abc, new LinearLayout.LayoutParams(
+        // 自訂版：第二排最左邊是搜尋圖示（取代原本的大搜尋框與「中／ABC」鍵）
+        android.widget.ImageView search = createClipboardIconButton(
+                R.drawable.ic_toolbar_search, currentEmojiPanelColors().iconText);
+        search.setContentDescription(getString(R.string.emoji_search_button));
+        search.setOnClickListener(v -> enterEmojiSearchMode());
+        mEmojiBottomBar.addView(search, new LinearLayout.LayoutParams(
                 emojiSideControlWidth, emojiCategoryTabHeight));
+        View divider = new View(mThemeContext);
+        divider.setBackgroundColor(withAlpha(currentEmojiPanelColors().iconText, 0x40));
+        LinearLayout.LayoutParams dividerParams = new LinearLayout.LayoutParams(dp(1), dp(20));
+        dividerParams.setMargins(0, 0, dp(4), 0);
+        mEmojiBottomBar.addView(divider, dividerParams);
 
         HorizontalScrollView emojiCategoryScroll = new HorizontalScrollView(mThemeContext);
         emojiCategoryScroll.setFillViewport(false);
@@ -3089,10 +3169,10 @@ public class LIMEService extends InputMethodService
         categoryParams.weight = 1;
         mEmojiBottomBar.addView(emojiCategoryScroll, categoryParams);
 
-        TextView backspace = createEmojiControl("⌫", emojiBackspaceGlyphSize);
-        backspace.setOnClickListener(v -> handleEmojiBackspace());
-        mEmojiBottomBar.addView(backspace, new LinearLayout.LayoutParams(
-                emojiSideControlWidth, emojiCategoryTabHeight));
+        LinearLayout.LayoutParams gridParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0);
+        gridParams.weight = 1;
+        mEmojiRoot.addView(mEmojiGridFrame, gridParams);
 
         mEmojiKeyboardView.setVisibility(mEmojiKeyboardShown ? View.VISIBLE : View.GONE);
     }
@@ -3151,19 +3231,26 @@ public class LIMEService extends InputMethodService
             }
             mEmojiSearchField.setLayoutParams(searchParams);
         }
-        if (mEmojiScroll != null) {
+        if (mEmojiGridFrame != null) {
             // 自訂版：表情區固定 6 列高，其餘往下滑（否則上下滑動版會把面板撐滿整個螢幕）。
-            LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams gridParams = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     mEmojiSearchMode ? 0 : org.limeime.keyboard.EmojiGridPolicy.viewportHeight(
                             currentEmojiRowHeight()));
-            scrollParams.weight = 0;
-            scrollParams.topMargin = mEmojiSearchMode ? 0 : dp(8);
-            mEmojiScroll.setLayoutParams(scrollParams);
-            mEmojiScroll.setVisibility(mEmojiSearchMode ? View.GONE : View.VISIBLE);
+            gridParams.weight = 0;
+            gridParams.topMargin = mEmojiSearchMode ? 0 : dp(4);
+            mEmojiGridFrame.setLayoutParams(gridParams);
+            mEmojiGridFrame.setVisibility(mEmojiSearchMode ? View.GONE : View.VISIBLE);
+        }
+        // 自訂版：搜尋框只在搜尋時出現；平常顯示第一排與第二排。
+        if (mEmojiSearchField != null) {
+            mEmojiSearchField.setVisibility(mEmojiSearchMode ? View.VISIBLE : View.GONE);
+        }
+        if (mEmojiTopBar != null) {
+            mEmojiTopBar.setVisibility(mEmojiSearchMode ? View.GONE : View.VISIBLE);
         }
         if (mEmojiBottomBar != null) {
-            mEmojiBottomBar.setVisibility(mEmojiSearchFocused ? View.GONE : View.VISIBLE);
+            mEmojiBottomBar.setVisibility(mEmojiSearchMode ? View.GONE : View.VISIBLE);
         }
         enforceEmojiKeyboardVisibility();
 
