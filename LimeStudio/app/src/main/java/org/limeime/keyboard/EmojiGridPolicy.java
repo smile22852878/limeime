@@ -17,6 +17,12 @@ public final class EmojiGridPolicy {
 
     private EmojiGridPolicy() {}
 
+    /** 分類列每個分類按鈕的寬度：平均分配可用寬度，但不小於 minWidth。 */
+    public static int categoryTabWidth(int availableWidth, int count, int minWidth) {
+        if (count <= 0) return minWidth;
+        return Math.max(minWidth, availableWidth / count);
+    }
+
     /** 表情區固定高度：VISIBLE_ROWS 列。避免面板隨表情數量撐高到整個螢幕。 */
     public static int viewportHeight(int rowHeight) {
         return rowHeight * VISIBLE_ROWS;

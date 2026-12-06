@@ -110,4 +110,18 @@ public class EmojiGridPolicyTest {
         assertEquals(true, EmojiGridPolicy.viewportHeight(rowHeight)
                 < EmojiGridPolicy.sectionHeight(200, 8, rowHeight));
     }
+
+    // 分類列：10 個分類平均分配寬度，一排放得下，不用左右滑
+
+    @Test
+    public void categoryTabsShareAvailableWidth() {
+        assertEquals(32, EmojiGridPolicy.categoryTabWidth(320, 10, 28));
+        assertEquals(36, EmojiGridPolicy.categoryTabWidth(365, 10, 28));
+    }
+
+    @Test
+    public void categoryTabsNeverNarrowerThanMinimum() {
+        assertEquals(28, EmojiGridPolicy.categoryTabWidth(200, 10, 28));
+        assertEquals(28, EmojiGridPolicy.categoryTabWidth(320, 0, 28));
+    }
 }

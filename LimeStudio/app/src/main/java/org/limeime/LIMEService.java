@@ -242,8 +242,12 @@ public class LIMEService extends InputMethodService
     private static final int EMOJI_PAGE_CAPACITY = 32;
     private static final int EMOJI_GRID_COLUMNS = 8;
     private static final int EMOJI_CATEGORY_TAB_WIDTH_DP = 56;
+    // 自訂版：第二排（搜尋＋分類）尺寸
+    private static final int CATEGORY_ROW_HEIGHT_DP = 44;
+    private static final int CATEGORY_TAB_HEIGHT_DP = 40;
+    private static final int CATEGORY_SEARCH_WIDTH_DP = 40;
+    private static final int CATEGORY_ICON_SIZE_DP = 20;
     private static final int EMOJI_CATEGORY_TAB_HEIGHT_DP = 46;
-    private static final int EMOJI_CATEGORY_BOTTOM_BAR_HEIGHT_DP = 54;
     private static final int EMOJI_PANEL_GLYPH_SIZE = 28;
     private boolean mPersistentLanguageMode;  //Jeremy '12,5,1
     private int mShowArrowKeys; //Jeremy '12,5,22 force recreate keyboard if show arrow keys mode changes.
@@ -2805,12 +2809,23 @@ public class LIMEService extends InputMethodService
 
     private static final int PANEL_TOP_BAR_HEIGHT_DP = 48;
 
+    /** 自訂版：表情／剪貼簿面板背景：淺色主題用白色，深色主題維持鍵盤深色。 */
+    private int emojiPanelBackgroundColor() {
+        return isEffectiveDarkTheme() ? getKeyboardBackgroundColorForCurrentTheme() : Color.WHITE;
+    }
+
+    /** 自訂版：白色面板上的卡片、搜尋框用淺灰，才看得出邊界。 */
+    private int emojiPanelSurfaceColor() {
+        return org.limeime.candidate.ToolbarButtonStyle.circleColor(
+                emojiPanelBackgroundColor(), currentEmojiPanelColors().iconText);
+    }
+
     /**
      * 自訂版：表情與剪貼簿共用的第一排（三星版型）：[⌨ 回到鍵盤] [😊 表情] [📋 剪貼簿]。
      * 目前所在的頁面按鈕反白。
      */
     private View buildPanelTopBar(boolean emojiSelected) {
-        int barColor = getKeyboardBackgroundColorForCurrentTheme();
+        int barColor = emojiPanelBackgroundColor();
         int iconColor = currentEmojiPanelColors().iconText;
         LinearLayout bar = new LinearLayout(mThemeContext);
         bar.setOrientation(LinearLayout.HORIZONTAL);
@@ -2848,7 +2863,7 @@ public class LIMEService extends InputMethodService
 
     /** 自訂版：表情區右下角的浮動刪除鍵（同三星顏文字頁）。 */
     private View createFloatingBackspace() {
-        int barColor = getKeyboardBackgroundColorForCurrentTheme();
+        int barColor = emojiPanelBackgroundColor();
         int iconColor = currentEmojiPanelColors().iconText;
         android.widget.ImageView button = createClipboardIconButton(R.drawable.ic_toolbar_backspace,
                 org.limeime.candidate.ToolbarButtonStyle.selectedIconColor(barColor, iconColor));
@@ -2934,7 +2949,7 @@ public class LIMEService extends InputMethodService
                                      EmojiPanelColors colors) {
         FrameLayout card = new FrameLayout(mThemeContext);
         android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-        bg.setColor(colors.searchBackground);
+        bg.setColor(emojiPanelSurfaceColor());
         bg.setCornerRadius(dp(12));
         card.setBackground(bg);
 
@@ -3058,7 +3073,8 @@ public class LIMEService extends InputMethodService
 
         FrameLayout container = (FrameLayout) mEmojiKeyboardView;
         container.removeAllViews();
-        container.setBackgroundColor(Color.TRANSPARENT);
+        // 自訂版：面板背景改白色（深色主題維持深色）
+        container.setBackgroundColor(emojiPanelBackgroundColor());
         mClipboardRoot = null;   // 自訂版：剪貼簿面板跟著重建
         mClipboardList = null;
         mEmojiRoot = null;
@@ -3130,8 +3146,9 @@ public class LIMEService extends InputMethodService
         mEmojiGridFrame.addView(createFloatingBackspace(), floatingBackspaceParams());
 
         float emojiKeyboardSizeScale = getEmojiKeyboardSizeScale();
-        int emojiCategoryBottomBarHeight = dp(scaleDp(EMOJI_CATEGORY_BOTTOM_BAR_HEIGHT_DP, emojiKeyboardSizeScale));
-        int emojiCategoryTabHeight = dp(scaleDp(EMOJI_CATEGORY_TAB_HEIGHT_DP, emojiKeyboardSizeScale));
+        // 自訂版：第二排縮小，比例接近三星
+        int emojiCategoryBottomBarHeight = dp(scaleDp(CATEGORY_ROW_HEIGHT_DP, emojiKeyboardSizeScale));
+        int emojiCategoryTabHeight = dp(scaleDp(CATEGORY_TAB_HEIGHT_DP, emojiKeyboardSizeScale));
 
         mEmojiBottomBar = new LinearLayout(mThemeContext);
         mEmojiBottomBar.setGravity(Gravity.CENTER_VERTICAL);
@@ -3139,7 +3156,7 @@ public class LIMEService extends InputMethodService
         mEmojiRoot.addView(mEmojiBottomBar, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, emojiCategoryBottomBarHeight));
 
-        int emojiSideControlWidth = dp(emojiSideControlWidthDp(emojiKeyboardSizeScale));
+        int emojiSideControlWidth = dp(CATEGORY_SEARCH_WIDTH_DP);
 
         // 自訂版：第二排最左邊是搜尋圖示（取代原本的大搜尋框與「中／ABC」鍵）
         android.widget.ImageView search = createClipboardIconButton(
@@ -3447,7 +3464,7 @@ public class LIMEService extends InputMethodService
             DrawableCompat.setTint(searchIcon, colors.searchIcon);
         }
         mEmojiSearchField.setCompoundDrawablesWithIntrinsicBounds(searchIcon, null, null, null);
-        mEmojiSearchField.setBackground(makeRoundRect(colors.searchBackground, dp(26)));
+        mEmojiSearchField.setBackground(makeRoundRect(emojiPanelSurfaceColor(), dp(26)));   // 自訂版
     }
 
     /**
@@ -3499,8 +3516,11 @@ public class LIMEService extends InputMethodService
         if (mEmojiCategoryBar.getChildCount() != getEmojiCategoryCount()) {
             mEmojiCategoryBar.removeAllViews();
             float emojiKeyboardSizeScale = getEmojiKeyboardSizeScale();
-            int tabWidth = dp(emojiCategoryTabWidthDp(emojiKeyboardSizeScale));
-            int tabHeight = dp(scaleDp(EMOJI_CATEGORY_TAB_HEIGHT_DP, emojiKeyboardSizeScale));
+            // 自訂版：10 個分類平均分配寬度（扣掉搜尋鍵與分隔線），一排放得下
+            int available = getEmojiPageWidth() - dp(CATEGORY_SEARCH_WIDTH_DP) - dp(5);
+            int tabWidth = org.limeime.keyboard.EmojiGridPolicy.categoryTabWidth(
+                    available, getEmojiCategoryCount(), dp(28));
+            int tabHeight = dp(scaleDp(CATEGORY_TAB_HEIGHT_DP, emojiKeyboardSizeScale));
             for (int i = 0; i < getEmojiCategoryCount(); i++) {
                 final int index = i;
                 View tab = createEmojiCategoryIcon(index);
@@ -3522,10 +3542,13 @@ public class LIMEService extends InputMethodService
         }
         for (int i = 0; i < mEmojiCategoryBar.getChildCount(); i++) {
             View tab = mEmojiCategoryBar.getChildAt(i);
-            tab.setBackground(makeRoundRect(
-                    !mEmojiSearchMode && i == mEmojiCategoryIndex
-                            ? currentEmojiPanelColors().categoryHighlight
-                            : Color.TRANSPARENT, dp(18)));
+            // 自訂版：選中的分類用小圓形底（同第一排樣式），不再用大灰塊
+            boolean selected = !mEmojiSearchMode && i == mEmojiCategoryIndex;
+            tab.setBackground(selected
+                    ? new org.limeime.candidate.ToolbarCircleDrawable(
+                            org.limeime.candidate.ToolbarButtonStyle.circleColor(
+                                    emojiPanelBackgroundColor(), currentEmojiPanelColors().iconText), dp(2))
+                    : null);
             tab.invalidate();
         }
     }
@@ -3586,7 +3609,7 @@ public class LIMEService extends InputMethodService
 
     private View createEmojiCategoryIcon(int categoryIndex) {
         EmojiCategoryIconButton view = new EmojiCategoryIconButton(
-                mThemeContext, categoryIndex, dp(emojiCategoryGlyphSizeDp(getEmojiKeyboardSizeScale())));
+                mThemeContext, categoryIndex, dp(scaleDp(CATEGORY_ICON_SIZE_DP, getEmojiKeyboardSizeScale())));
         view.setClickable(true);
         return view;
     }
@@ -3820,7 +3843,8 @@ public class LIMEService extends InputMethodService
             float size = Math.min(iconSizePx, Math.min(getWidth(), getHeight()));
             float cx = getWidth() / 2f;
             float cy = getHeight() / 2f;
-            paint.setStrokeWidth(Math.max(2.2f, dp(2)));
+            // 自訂版：細線，與其他工具列圖示一致
+            paint.setStrokeWidth(getResources().getDisplayMetrics().density * 1.6f);
             paint.setStyle(Paint.Style.STROKE);
 
             switch (categoryIndex) {
