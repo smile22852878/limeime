@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 自訂版：剪貼簿面板「回到鍵盤」細線圖示 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="#FF000000" android:strokeWidth="1.6" android:fillColor="#00000000"
+        android:strokeLineJoin="round"
+        android:pathData="M4.5,6h15a1.5,1.5 0,0 1,1.5 1.5v9a1.5,1.5 0,0 1,-1.5 1.5h-15A1.5,1.5 0,0 1,3 16.5v-9A1.5,1.5 0,0 1,4.5 6z" />
+    <path android:strokeColor="#FF000000" android:strokeWidth="1.8" android:strokeLineCap="round"
+        android:pathData="M7,9.5h0.01M10,9.5h0.01M13,9.5h0.01M16,9.5h0.01M7,12.2h0.01M10,12.2h0.01M13,12.2h0.01M16,12.2h0.01M8.5,15h7" />
+</vector>

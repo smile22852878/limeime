@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 自訂版：剪貼簿「已釘選」細線圖示 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="#FF000000" android:strokeWidth="1.6" android:fillColor="#00000000"
+        android:strokeLineJoin="round"
+        android:pathData="M15,4.5l4.5,4.5l-4,4l-1,4.5l-8,-8l4.5,-1z" />
+    <path android:strokeColor="#FF000000" android:strokeWidth="1.6" android:strokeLineCap="round"
+        android:pathData="M9.5,14.5L4.5,19.5" />
+</vector>

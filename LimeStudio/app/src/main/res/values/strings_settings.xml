@@ -78,6 +78,22 @@
     <string name="keyboard_list">LIME 輸入法切換</string>
 
     <string name="candidate_emoji_button">開啟 Emoji 面板</string>
+    <string name="candidate_clipboard_button">開啟剪貼簿</string>
+    <!-- 自訂版：剪貼簿面板 -->
+    <string name="clipboard_title">剪貼簿</string>
+    <string name="clipboard_back_to_keyboard">回到鍵盤</string>
+    <string name="clipboard_clear">清除</string>
+    <string name="clipboard_clear_confirm">要清除所有未釘選的項目嗎？釘選的會保留。</string>
+    <string name="clipboard_empty">還沒有複製過的內容。\n在任何 App 複製文字，就會出現在這裡。</string>
+    <string name="clipboard_pin">釘選</string>
+    <string name="clipboard_unpin">取消釘選</string>
+    <string name="clipboard_delete">刪除</string>
+    <string-array name="clipboard_tabs">
+        <item>全部</item>
+        <item>電話</item>
+        <item>網址</item>
+        <item>電子郵件</item>
+    </string-array>
     <string name="enable_emoji_position">設定 EMOJI 候選列顯示位置</string>
     <string name="enable_emoji_position_dialog_title">設定顯示位置</string>
     <string name="persistent_language_mode">記憶中英模式</string>

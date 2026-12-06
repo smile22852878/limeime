@@ -296,6 +296,8 @@ public class LIME {
 	public static final int KEYCODE_EMOJI_CATEGORY_OBJECTS = -210;
 	public static final int KEYCODE_EMOJI_CATEGORY_SYMBOLS = -211;
 	public static final int KEYCODE_EMOJI_CATEGORY_FLAGS = -212;
+	/** 自訂版：開啟剪貼簿面板。 */
+	public static final int KEYCODE_CLIPBOARD_PANEL = -250;
 	
 	// ========== Input Method Arrays (for buildActivatedIMList) ==========
 	// These arrays correspond to the order used in IM activation state

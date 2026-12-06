@@ -425,6 +425,9 @@ public class LIMEService extends InputMethodService
 
         super.onCreate();
 
+        // 自訂版：開始記錄剪貼簿（只存在手機本機）。
+        org.limeime.clipboard.ClipboardStore.get(this).startListening();
+
         SearchSrv = new SearchServer(this);
         mEnglishOnly = false;
         mEnglishFlagShift = false;
@@ -2322,6 +2325,8 @@ public class LIMEService extends InputMethodService
             switchToNextActivatedIM(false);
         } else if (primaryCode == LIME.KEYCODE_EMOJI_PANEL) {
             showEmojiKeyboard();
+        } else if (primaryCode == LIME.KEYCODE_CLIPBOARD_PANEL) {
+            showClipboardPanel();   // 自訂版
         } else if (primaryCode == LIME.KEYCODE_EMOJI_ABC) {
             hideEmojiKeyboard();
         } else if (primaryCode == KEYCODE_SWITCH_TO_ENGLISH_MODE && mInputView != null) { //chi->eng
@@ -2658,6 +2663,9 @@ public class LIMEService extends InputMethodService
     }
 
     private void showEmojiKeyboard() {
+        // 自訂版：表情與剪貼簿共用同一個面板外框，打開表情時切回表情內容。
+        if (mClipboardRoot != null) mClipboardRoot.setVisibility(View.GONE);
+        if (mEmojiRoot != null) mEmojiRoot.setVisibility(View.VISIBLE);
         mEmojiSourceWasEnglish = mEnglishOnly;
         mEmojiKeyboardShown = true;
         mEmojiCategoryIndex = 0;
@@ -2676,6 +2684,269 @@ public class LIMEService extends InputMethodService
         }
         renderEmojiContent("");
         enforceEmojiKeyboardVisibility();
+    }
+
+    // ---- 自訂版：剪貼簿面板 ----
+    // 與表情面板共用外框（mEmojiKeyboardView），所以打開／收起／返回鍵盤都沿用表情面板的流程。
+
+    private static final int CLIPBOARD_COLUMNS = 3;
+    private static final int CLIPBOARD_CARD_HEIGHT_DP = 92;
+    private static final int CLIPBOARD_PREVIEW_MAX_CHARS = 200;
+    private static final int[] CLIPBOARD_TAB_CATEGORIES = {
+            org.limeime.clipboard.ClipboardHistory.ALL,
+            org.limeime.clipboard.ClipboardClassifier.PHONE,
+            org.limeime.clipboard.ClipboardClassifier.URL,
+            org.limeime.clipboard.ClipboardClassifier.EMAIL};
+
+    private LinearLayout mClipboardRoot = null;
+    private LinearLayout mClipboardList = null;
+    private final List<TextView> mClipboardTabs = new ArrayList<>();
+    private int mClipboardCategory = org.limeime.clipboard.ClipboardHistory.ALL;
+
+    private void showClipboardPanel() {
+        if (!(mEmojiKeyboardView instanceof FrameLayout) || mInputView == null) return;
+        FrameLayout container = (FrameLayout) mEmojiKeyboardView;
+        if (mClipboardRoot == null || mClipboardRoot.getParent() != container) {
+            buildClipboardPanel(container);
+        }
+        if (mEmojiRoot != null) mEmojiRoot.setVisibility(View.GONE);
+        mClipboardRoot.setVisibility(View.VISIBLE);
+
+        mEmojiSourceWasEnglish = mEnglishOnly;
+        mEmojiKeyboardShown = true;
+        mEmojiSearchFocused = false;
+        mEmojiSearchMode = false;
+        clearComposing(true);
+        mInputCandidateStripVisibilityBeforeEmoji = getInputCandidateStripVisibility();
+        hideCandidateView();
+        setInputCandidateStripVisibility(View.GONE);
+        mEmojiKeyboardView.setVisibility(View.VISIBLE);
+        mClipboardCategory = org.limeime.clipboard.ClipboardHistory.ALL;
+        renderClipboardItems();
+        enforceEmojiKeyboardVisibility();
+    }
+
+    private void buildClipboardPanel(FrameLayout container) {
+        EmojiPanelColors colors = currentEmojiPanelColors();
+        mClipboardTabs.clear();
+
+        mClipboardRoot = new LinearLayout(mThemeContext);
+        mClipboardRoot.setOrientation(LinearLayout.VERTICAL);
+        mClipboardRoot.setPadding(
+                dp(EMOJI_PANEL_HORIZONTAL_PADDING_DP), dp(EMOJI_PANEL_VERTICAL_PADDING_DP),
+                dp(EMOJI_PANEL_HORIZONTAL_PADDING_DP), dp(EMOJI_PANEL_VERTICAL_PADDING_DP));
+        mClipboardRoot.setMinimumHeight(dp(280));
+        container.addView(mClipboardRoot, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
+
+        // 標題列：[鍵盤] 剪貼簿 ............ [清除]
+        LinearLayout header = new LinearLayout(mThemeContext);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        android.widget.ImageView back = createClipboardIconButton(R.drawable.ic_toolbar_keyboard, colors.iconText);
+        back.setContentDescription(getString(R.string.clipboard_back_to_keyboard));
+        back.setOnClickListener(v -> hideEmojiKeyboard());
+        header.addView(back, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        TextView title = new TextView(mThemeContext);
+        title.setText(R.string.clipboard_title);
+        title.setTextSize(16);
+        title.setTextColor(colors.searchText);
+        title.setPadding(dp(8), 0, 0, 0);
+        header.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        android.widget.ImageView clear = createClipboardIconButton(R.drawable.ic_toolbar_trash, colors.iconText);
+        clear.setContentDescription(getString(R.string.clipboard_clear));
+        clear.setOnClickListener(v -> confirmClearClipboard());
+        header.addView(clear, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        mClipboardRoot.addView(header, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(44)));
+
+        // 分類頁籤：全部／電話／網址／電子郵件
+        String[] labels = getResources().getStringArray(R.array.clipboard_tabs);
+        LinearLayout tabs = new LinearLayout(mThemeContext);
+        tabs.setOrientation(LinearLayout.HORIZONTAL);
+        for (int i = 0; i < CLIPBOARD_TAB_CATEGORIES.length && i < labels.length; i++) {
+            final int category = CLIPBOARD_TAB_CATEGORIES[i];
+            TextView tab = new TextView(mThemeContext);
+            tab.setText(labels[i]);
+            tab.setTextSize(15);
+            tab.setGravity(Gravity.CENTER);
+            tab.setPadding(dp(12), 0, dp(12), 0);
+            tab.setTag(category);
+            tab.setOnClickListener(v -> {
+                mClipboardCategory = category;
+                renderClipboardItems();
+            });
+            mClipboardTabs.add(tab);
+            tabs.addView(tab, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, dp(40)));
+        }
+        mClipboardRoot.addView(tabs, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(40)));
+
+        // 卡片區：固定高度（同表情面板），往下滑看更多
+        android.widget.ScrollView scroll = new android.widget.ScrollView(mThemeContext);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
+        mClipboardList = new LinearLayout(mThemeContext);
+        mClipboardList.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(mClipboardList, new android.widget.ScrollView.LayoutParams(
+                android.widget.ScrollView.LayoutParams.MATCH_PARENT,
+                android.widget.ScrollView.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                org.limeime.keyboard.EmojiGridPolicy.viewportHeight(currentEmojiRowHeight()));
+        scrollParams.topMargin = dp(4);
+        mClipboardRoot.addView(scroll, scrollParams);
+    }
+
+    private android.widget.ImageView createClipboardIconButton(int iconRes, int color) {
+        android.widget.ImageView view = new android.widget.ImageView(mThemeContext);
+        android.graphics.drawable.Drawable icon = ContextCompat.getDrawable(mThemeContext, iconRes);
+        if (icon != null) {
+            icon = icon.mutate();
+            icon.setTint(color);
+        }
+        view.setImageDrawable(icon);
+        view.setScaleType(android.widget.ImageView.ScaleType.CENTER);
+        view.setClickable(true);
+        return view;
+    }
+
+    private void renderClipboardItems() {
+        if (mClipboardList == null) return;
+        EmojiPanelColors colors = currentEmojiPanelColors();
+        for (TextView tab : mClipboardTabs) {
+            boolean selected = Integer.valueOf(mClipboardCategory).equals(tab.getTag());
+            tab.setTextColor(selected ? colors.categoryHighlight : colors.searchText);
+            tab.setTypeface(null, selected ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+        }
+        mClipboardList.removeAllViews();
+
+        List<org.limeime.clipboard.ClipboardHistory.Item> items =
+                org.limeime.clipboard.ClipboardHistory.filter(
+                        org.limeime.clipboard.ClipboardStore.get(this).items(), mClipboardCategory);
+        if (items.isEmpty()) {
+            TextView empty = new TextView(mThemeContext);
+            empty.setText(R.string.clipboard_empty);
+            empty.setTextSize(14);
+            empty.setTextColor(colors.searchHint);
+            empty.setGravity(Gravity.CENTER);
+            mClipboardList.addView(empty, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(120)));
+            return;
+        }
+
+        LinearLayout row = null;
+        for (int i = 0; i < items.size(); i++) {
+            if (i % CLIPBOARD_COLUMNS == 0) {
+                row = new LinearLayout(mThemeContext);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                mClipboardList.addView(row, new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, dp(CLIPBOARD_CARD_HEIGHT_DP)));
+            }
+            row.addView(createClipboardCard(items.get(i), colors), clipboardCellParams());
+        }
+        // 最後一列不滿 3 張時補空格，讓卡片寬度一致
+        int remainder = items.size() % CLIPBOARD_COLUMNS;
+        if (row != null && remainder != 0) {
+            for (int i = remainder; i < CLIPBOARD_COLUMNS; i++) {
+                row.addView(new View(mThemeContext), clipboardCellParams());
+            }
+        }
+    }
+
+    private LinearLayout.LayoutParams clipboardCellParams() {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
+        params.setMargins(dp(3), dp(3), dp(3), dp(3));
+        return params;
+    }
+
+    private View createClipboardCard(org.limeime.clipboard.ClipboardHistory.Item item,
+                                     EmojiPanelColors colors) {
+        FrameLayout card = new FrameLayout(mThemeContext);
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(colors.searchBackground);
+        bg.setCornerRadius(dp(12));
+        card.setBackground(bg);
+
+        String preview = item.text.length() > CLIPBOARD_PREVIEW_MAX_CHARS
+                ? item.text.substring(0, CLIPBOARD_PREVIEW_MAX_CHARS) : item.text;
+        TextView text = new TextView(mThemeContext);
+        text.setText(preview);
+        text.setTextSize(14);
+        text.setTextColor(colors.searchText);
+        text.setMaxLines(4);
+        text.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        text.setPadding(dp(10), dp(8), dp(item.pinned ? 24 : 10), dp(8));
+        card.addView(text, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+
+        if (item.pinned) {
+            android.widget.ImageView pin = createClipboardIconButton(R.drawable.ic_toolbar_pin, colors.iconText);
+            FrameLayout.LayoutParams pinParams = new FrameLayout.LayoutParams(dp(22), dp(22));
+            pinParams.gravity = Gravity.TOP | Gravity.END;
+            pinParams.setMargins(0, dp(4), dp(4), 0);
+            pin.setClickable(false);
+            pin.setScaleX(0.75f);
+            pin.setScaleY(0.75f);
+            card.addView(pin, pinParams);
+        }
+
+        card.setClickable(true);
+        card.setOnClickListener(v -> {
+            InputConnection ic = getCurrentInputConnection();
+            if (ic != null) ic.commitText(item.text, 1);
+        });
+        card.setOnLongClickListener(v -> {
+            showClipboardItemMenu(item);
+            return true;
+        });
+        return card;
+    }
+
+    /** 長按卡片：釘選／取消釘選、刪除。 */
+    private void showClipboardItemMenu(org.limeime.clipboard.ClipboardHistory.Item item) {
+        CharSequence[] actions = {
+                getString(item.pinned ? R.string.clipboard_unpin : R.string.clipboard_pin),
+                getString(R.string.clipboard_delete)};
+        AlertDialog.Builder builder = createClassicDialogBuilder();
+        builder.setItems(actions, (dialog, which) -> {
+            org.limeime.clipboard.ClipboardStore store = org.limeime.clipboard.ClipboardStore.get(this);
+            if (which == 0) {
+                store.setPinned(item.text, !item.pinned);
+            } else {
+                store.remove(item.text);
+            }
+            renderClipboardItems();
+        });
+        builder.setNegativeButton(android.R.string.cancel, null);
+        showAttachedDialog(builder.create());
+    }
+
+    /** 清除所有未釘選項目（先確認）。 */
+    private void confirmClearClipboard() {
+        AlertDialog.Builder builder = createClassicDialogBuilder();
+        builder.setMessage(R.string.clipboard_clear_confirm);
+        builder.setPositiveButton(R.string.clipboard_clear, (dialog, which) -> {
+            org.limeime.clipboard.ClipboardStore.get(this).clearUnpinned();
+            renderClipboardItems();
+        });
+        builder.setNegativeButton(android.R.string.cancel, null);
+        showAttachedDialog(builder.create());
+    }
+
+    /** 輸入法裡的對話框要掛在鍵盤視窗上才顯示得出來（同舊版選單）。 */
+    private void showAttachedDialog(AlertDialog dialog) {
+        View anchor = mEmojiKeyboardView != null ? mEmojiKeyboardView : mInputView;
+        Window window = dialog.getWindow();
+        if (anchor == null || window == null) return;
+        WindowManager.LayoutParams lp = window.getAttributes();
+        lp.token = anchor.getWindowToken();
+        lp.type = WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG;
+        window.setAttributes(lp);
+        window.addFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
+        dialog.show();
     }
 
     private void hideEmojiKeyboard() {
@@ -2720,6 +2991,8 @@ public class LIMEService extends InputMethodService
         FrameLayout container = (FrameLayout) mEmojiKeyboardView;
         container.removeAllViews();
         container.setBackgroundColor(Color.TRANSPARENT);
+        mClipboardRoot = null;   // 自訂版：剪貼簿面板跟著重建
+        mClipboardList = null;
         mEmojiRoot = null;
         mEmojiScroll = null;
         mEmojiPages = null;
@@ -6428,6 +6701,7 @@ public class LIMEService extends InputMethodService
 
         // Stop monitoring IME changes when service is destroyed
         stopMonitoringIMEChanges();
+        org.limeime.clipboard.ClipboardStore.get(this).stopListening();
         if (mDictationController != null) {
             mDictationController.destroy();
             mDictationController = null;

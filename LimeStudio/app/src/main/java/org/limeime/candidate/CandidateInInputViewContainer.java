@@ -43,6 +43,7 @@ public class CandidateInInputViewContainer extends LinearLayout  implements View
     private static final String TAG = "CandiInputViewContainer";
     private ImageButton mDismissButton;
     private ImageButton mEmojiButton;
+    private ImageButton mClipboardButton;   // 自訂版
     private ImageButton mRightButton;
     private ImageButton mKeyboardButton;
     private View mActionRow;
@@ -88,6 +89,7 @@ public class CandidateInInputViewContainer extends LinearLayout  implements View
             }
             mDismissButton = findViewById(R.id.candidate_dismiss);
             mEmojiButton = findViewById(R.id.candidate_emoji);
+            mClipboardButton = findViewById(R.id.candidate_clipboard);
             mRightButton = findViewById(R.id.candidate_right);
             mKeyboardButton = findViewById(R.id.candidate_keyboard);
             if (mEmojiButton != null && mEmojiButton.getParent() instanceof View) {
@@ -99,6 +101,9 @@ public class CandidateInInputViewContainer extends LinearLayout  implements View
             }
             if (mEmojiButton != null) {
                 mEmojiButton.setOnClickListener(this);
+            }
+            if (mClipboardButton != null) {
+                mClipboardButton.setOnClickListener(this);
             }
             if (mRightButton != null) {
                 mRightButton.setOnClickListener(this);
@@ -141,9 +146,11 @@ public class CandidateInInputViewContainer extends LinearLayout  implements View
                 mEmojiButton.setScaleType(ImageButton.ScaleType.CENTER);
                 mEmojiButton.setMinimumWidth(0);
                 mEmojiButton.setMinimumHeight(0);
-                mEmojiButton.clearColorFilter();
-                mEmojiButton.setImageDrawable(mCandidateView.mDrawableEmojiInput);
-                mEmojiButton.setBackgroundColor(actionButtonBackgroundColor());
+                // 自訂版：三星風格圓形底細線圖示
+                applyToolbarButtonStyle(mEmojiButton, R.drawable.ic_toolbar_emoji);
+            }
+            if (mClipboardButton != null) {
+                applyToolbarButtonStyle(mClipboardButton, R.drawable.ic_toolbar_clipboard);
             }
             if (mRightButton != null) {
                 mRightButton.setPadding(0, 0, 0, 0);
@@ -223,6 +230,9 @@ public class CandidateInInputViewContainer extends LinearLayout  implements View
             if (mEmojiButton != null) {
                 mEmojiButton.setVisibility(showIdleTools ? View.VISIBLE : View.GONE);
             }
+            if (mClipboardButton != null) {
+                mClipboardButton.setVisibility(showIdleTools ? View.VISIBLE : View.GONE);
+            }
 
             // Update keyboard button visibility
             if (mKeyboardButton != null) {
@@ -235,8 +245,10 @@ public class CandidateInInputViewContainer extends LinearLayout  implements View
                 mRightButton.clearColorFilter();
                 mRightButton.setVisibility((showIdleTools || showActiveChrome) ? View.VISIBLE : View.GONE);
                 if (showIdleTools) {
-                    mRightButton.setImageDrawable(mCandidateView.mDrawableVoiceInput);
+                    // 自訂版：語音按鈕也用圓形底細線圖示
+                    applyToolbarButtonStyle(mRightButton, R.drawable.ic_toolbar_mic);
                 } else {
+                    mRightButton.setBackgroundColor(actionButtonBackgroundColor());
                     // Show up arrow when keyboard is hidden, down arrow when keyboard is shown
                     boolean isKeyboardHidden = (mService != null) && mService.isKeyboardViewHidden();
                     mRightButton.setImageDrawable(shouldShowCollapseGlyph(isEmpty, mCandidateView.isCandidateExpanded(), isKeyboardHidden) ?
@@ -254,6 +266,27 @@ public class CandidateInInputViewContainer extends LinearLayout  implements View
 
     static int actionRowBackgroundColor(int candidateBackground) {
         return candidateBackground;
+    }
+
+    /** 自訂版：工具按鈕套用圓形底與細線圖示，顏色跟著候選字列的主題。 */
+    private void applyToolbarButtonStyle(ImageButton button, int iconRes) {
+        int barColor = mCandidateView.mColorBackground;
+        int iconColor = mCandidateView.mColorNormalText;
+        android.graphics.drawable.Drawable icon =
+                androidx.core.content.ContextCompat.getDrawable(getContext(), iconRes);
+        if (icon != null) {
+            icon = icon.mutate();
+            icon.setTint(iconColor);
+        }
+        button.clearColorFilter();
+        button.setPadding(0, 0, 0, 0);
+        button.setScaleType(ImageButton.ScaleType.CENTER);
+        button.setMinimumWidth(0);
+        button.setMinimumHeight(0);
+        button.setImageDrawable(icon);
+        int margin = Math.round(4 * getResources().getDisplayMetrics().density);
+        button.setBackground(new ToolbarCircleDrawable(
+                ToolbarButtonStyle.circleColor(barColor, iconColor), margin));
     }
 
     public static int actionButtonBackgroundColor() {
@@ -343,6 +376,9 @@ public class CandidateInInputViewContainer extends LinearLayout  implements View
                 if (mEmojiButton != null) {
                     mEmojiButton.setVisibility(showIdleTools ? View.VISIBLE : View.GONE);
                 }
+                if (mClipboardButton != null) {
+                    mClipboardButton.setVisibility(showIdleTools ? View.VISIBLE : View.GONE);
+                }
                 if (mRightButton != null) {
                     mRightButton.setVisibility((showIdleTools || showActiveChrome) ? View.VISIBLE : View.GONE);
                 }
@@ -359,6 +395,7 @@ public class CandidateInInputViewContainer extends LinearLayout  implements View
                     int dismissWidth = getResources().getDimensionPixelSize(R.dimen.candidate_dismiss_button_width);
                     boolean dismissVisible = mDismissButton != null && mDismissButton.getVisibility() == View.VISIBLE;
                     boolean emojiVisible = mEmojiButton != null && mEmojiButton.getVisibility() == View.VISIBLE;
+                    boolean clipboardVisible = mClipboardButton != null && mClipboardButton.getVisibility() == View.VISIBLE;
                     boolean keyboardVisible = mKeyboardButton != null && mKeyboardButton.getVisibility() == View.VISIBLE;
                     boolean rightVisible = mRightButton != null && mRightButton.getVisibility() == View.VISIBLE;
                     
@@ -375,6 +412,9 @@ public class CandidateInInputViewContainer extends LinearLayout  implements View
                         buttonsWidth += dismissWidth;
                     }
                     if (emojiVisible) {
+                        buttonsWidth += buttonWidth;
+                    }
+                    if (clipboardVisible) {
                         buttonsWidth += buttonWidth;
                     }
                     if (keyboardVisible) {
@@ -453,6 +493,10 @@ public class CandidateInInputViewContainer extends LinearLayout  implements View
         } else if (v == mEmojiButton) {
             if (mService != null) {
                 mService.onKey(LIME.KEYCODE_EMOJI_PANEL, null, 0, 0);
+            }
+        } else if (v == mClipboardButton) {
+            if (mService != null) {
+                mService.onKey(LIME.KEYCODE_CLIPBOARD_PANEL, null, 0, 0);
             }
         } else if (v == mKeyboardButton) {
             // Restore keyboard view when keyboard button is clicked
