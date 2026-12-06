@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write   # 自訂版：把最新 APK 放到 apk 分支
 
 jobs:
   build:
@@ -88,6 +88,23 @@ jobs:
           name: lime-custom-apk
           path: LimeStudio/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+
+      # 自訂版：把最新 APK 放到獨立的 apk 分支（只保留一個版本，強制覆蓋），
+      # 方便在無法下載 Actions 檔案的環境用 git 取得。
+      - name: Publish APK to apk branch
+        if: github.event_name == 'push'
+        working-directory: ${{ runner.temp }}
+        run: |
+          rm -rf apk-branch && mkdir apk-branch && cd apk-branch
+          cp "$GITHUB_WORKSPACE"/LimeStudio/app/build/outputs/apk/release/*.apk .
+          echo "commit: $GITHUB_SHA" > BUILD_INFO.txt
+          echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >> BUILD_INFO.txt
+          git init -q -b apk
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "APK for $GITHUB_SHA"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" apk
 
       - name: Upload test report
         if: always()
