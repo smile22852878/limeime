@@ -69,6 +69,7 @@ public final class PreferenceBackupAdapter {
         add("similiar_enable", Type.BOOLEAN);
         add("candidate_suggestion", Type.BOOLEAN);
         add("learn_phrase", Type.BOOLEAN);
+        add("selection_check", Type.BOOLEAN);   // 自訂版：選字檢查
         add("learning_switch", Type.BOOLEAN);
         add("english_dictionary_enable", Type.BOOLEAN);
         add("auto_cap", Type.BOOLEAN);

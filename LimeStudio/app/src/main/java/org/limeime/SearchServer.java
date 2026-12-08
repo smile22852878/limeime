@@ -2832,7 +2832,16 @@ List<Mapping> scorelistSnapshot = null;
      * @param offset Number of records to skip (0 for no offset)
      * @return List of Related objects, or empty list if error
      */
-    public List<Related> getRelatedByWord(String pword, int maximum, int offset) {
+    /**
+     * 自訂版（選字檢查）：兩個字連在一起的常用分數（關聯詞的 basescore + userscore），查不到回傳 0。
+     */
+    public int getRelatedPairScore(String pword, String cword) {
+        if (dbadapter == null || pword == null || cword == null) return 0;
+        Mapping m = dbadapter.isRelatedPhraseExist(pword, cword);
+        return m == null ? 0 : Math.max(0, m.getBasescore()) + Math.max(0, m.getScore());
+    }
+
+        public List<Related> getRelatedByWord(String pword, int maximum, int offset) {
         if (dbadapter == null) {
             Log.e(TAG, "getRelatedByWord(): dbadapter is null");
             return new ArrayList<>();
