@@ -4133,6 +4133,9 @@ public class LIMEService extends InputMethodService
                 case org.limeime.keyboard.ClassicMenuPolicy.ITEM_SETTINGS:
                     launchPreference();
                     break;
+                case org.limeime.keyboard.ClassicMenuPolicy.ITEM_REVERSE_LOOKUP:
+                    showReverseLookupPicker();
+                    break;
                 case org.limeime.keyboard.ClassicMenuPolicy.ITEM_HAN_CONVERT:
                     showHanConvertPicker();
                     break;
@@ -4169,6 +4172,10 @@ public class LIMEService extends InputMethodService
         switch (item) {
             case org.limeime.keyboard.ClassicMenuPolicy.ITEM_SETTINGS:
                 return getString(R.string.lime_setting_preference);
+            case org.limeime.keyboard.ClassicMenuPolicy.ITEM_REVERSE_LOOKUP:
+                // 顯示目前選的反查方式，例如「字根反查：倉頡」
+                return getString(R.string.keyboard_menu_reverse_lookup, getReverseLookupLabel(
+                        mLIMEPref.getReverseLookupTable(activeIM), getActiveReverseLookupOptions()));
             case org.limeime.keyboard.ClassicMenuPolicy.ITEM_HAN_CONVERT:
                 return getString(R.string.han_convert_option_list);
             case org.limeime.keyboard.ClassicMenuPolicy.ITEM_LIME_IM_PICKER:

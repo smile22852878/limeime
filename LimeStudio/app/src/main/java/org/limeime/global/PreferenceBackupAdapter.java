@@ -24,7 +24,9 @@ public final class PreferenceBackupAdapter {
     private enum Type {
         BOOLEAN,
         INTEGER_AS_STRING,
-        STRING
+        STRING,
+        INT,    // 自訂版：直接存成整數的設定（自訂主題顏色）
+        LONG    // 自訂版：直接存成長整數的設定（背景圖版本）
     }
 
     private static final class Spec {
@@ -95,6 +97,9 @@ public final class PreferenceBackupAdapter {
         add("selkey_option", Type.INTEGER_AS_STRING);
         add("english_dictionary_physical_keyboard", Type.BOOLEAN);
         add("physical_keyboard_sort", Type.BOOLEAN);
+        // 自訂版：自訂主題設定（型別必須保持整數，否則讀取時會出錯）
+        for (String key : CustomBackupPolicy.INT_PREF_KEYS) add(key, Type.INT);
+        for (String key : CustomBackupPolicy.LONG_PREF_KEYS) add(key, Type.LONG);
     }
 
     private PreferenceBackupAdapter() {
@@ -232,6 +237,16 @@ public final class PreferenceBackupAdapter {
                     values.put(spec.key, value);
                 }
                 break;
+            case INT:
+                if (value instanceof Integer) {
+                    values.put(spec.key, ((Integer) value).intValue());
+                }
+                break;
+            case LONG:
+                if (isIntegralNumber(value)) {
+                    values.put(spec.key, ((Number) value).longValue());
+                }
+                break;
         }
     }
 
@@ -250,6 +265,16 @@ public final class PreferenceBackupAdapter {
             case STRING:
                 if (value instanceof String) {
                     editor.putString(key, (String) value);
+                }
+                break;
+            case INT:
+                if (isIntegralNumber(value)) {
+                    editor.putInt(key, ((Number) value).intValue());
+                }
+                break;
+            case LONG:
+                if (isIntegralNumber(value)) {
+                    editor.putLong(key, ((Number) value).longValue());
                 }
                 break;
         }

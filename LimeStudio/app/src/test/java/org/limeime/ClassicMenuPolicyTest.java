@@ -15,6 +15,7 @@ public class ClassicMenuPolicyTest {
     public void itemsMatchOldMenuOrder() {
         assertArrayEquals(new int[]{
                 ClassicMenuPolicy.ITEM_SETTINGS,
+                ClassicMenuPolicy.ITEM_REVERSE_LOOKUP,
                 ClassicMenuPolicy.ITEM_HAN_CONVERT,
                 ClassicMenuPolicy.ITEM_LIME_IM_PICKER,
                 ClassicMenuPolicy.ITEM_SYSTEM_IM_PICKER,
@@ -27,11 +28,19 @@ public class ClassicMenuPolicyTest {
     public void splitItemHiddenWhenNotAvailable() {
         assertArrayEquals(new int[]{
                 ClassicMenuPolicy.ITEM_SETTINGS,
+                ClassicMenuPolicy.ITEM_REVERSE_LOOKUP,
                 ClassicMenuPolicy.ITEM_HAN_CONVERT,
                 ClassicMenuPolicy.ITEM_LIME_IM_PICKER,
                 ClassicMenuPolicy.ITEM_SYSTEM_IM_PICKER,
                 ClassicMenuPolicy.ITEM_VOICE_INPUT,
         }, ClassicMenuPolicy.items(false));
+    }
+
+    @Test
+    public void reverseLookupComesRightAfterSettings() {
+        // 舊版選單的順序：喜好設定、字根反查、簡繁轉換…（無蝦米查拆碼常用）
+        assertEquals(ClassicMenuPolicy.ITEM_REVERSE_LOOKUP, ClassicMenuPolicy.items(true)[1]);
+        assertEquals(ClassicMenuPolicy.ITEM_REVERSE_LOOKUP, ClassicMenuPolicy.items(false)[1]);
     }
 
     @Test

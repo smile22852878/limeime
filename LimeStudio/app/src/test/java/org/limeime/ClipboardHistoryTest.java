@@ -137,4 +137,15 @@ public class ClipboardHistoryTest {
         assertEquals("me@x.com",
                 texts(ClipboardHistory.filter(h.items(), org.limeime.clipboard.ClipboardClassifier.EMAIL)));
     }
+
+    @Test
+    public void clearAllRemovesPinnedToo() {
+        // 從備份還原時，先清空再讀入備份內容
+        ClipboardHistory h = new ClipboardHistory();
+        h.add("a", 1);
+        h.setPinned("a", true);
+        h.add("b", 2);
+        h.clearAll();
+        assertEquals(0, h.items().size());
+    }
 }

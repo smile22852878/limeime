@@ -445,6 +445,13 @@ public class  DBServer {
         }
         backupFileList.add(LIME.SHARED_PREFS_BACKUP_NAME);
         backupFileList.add(PreferenceBackupAdapter.MANIFEST_PATH);
+        // 自訂版：一併備份剪貼簿與自訂主題背景圖（有的才備份）
+        String filesDirRelative = filesDirRelativeToDataDir(dataDir);
+        for (String file : org.limeime.global.CustomBackupPolicy.FILES) {
+            if (new File(appContext.getFilesDir(), file).exists()) {
+                backupFileList.add(org.limeime.global.CustomBackupPolicy.zipEntryName(filesDirRelative, file));
+            }
+        }
 
         // hold database connection and close database.
         datasource.holdDBConnection(); //Jeremy '15,5,23
@@ -623,6 +630,8 @@ public class  DBServer {
 		File databaseFile = ctx.getDatabasePath(LIME.DATABASE_NAME);
 		File journalFile = ctx.getDatabasePath(LIME.DATABASE_JOURNAL);
 		boolean restoredDatabase = false;
+		boolean restoredClipboard = false;
+		String filesDirRelative = filesDirRelativeToDataDir(getDataDirPath());
 
 		try (net.lingala.zip4j.ZipFile zip4jFile = new net.lingala.zip4j.ZipFile(zipFile)) {
 			for (FileHeader fileHeader : zip4jFile.getFileHeaders()) {
@@ -643,6 +652,16 @@ public class  DBServer {
 					target = sharedPref;
 				} else if (PreferenceBackupAdapter.MANIFEST_PATH.equals(normalizedName)) {
 					target = preferenceManifest;
+				} else {
+					// 自訂版：只接受清單內的檔名（剪貼簿、自訂主題背景圖）
+					String customFile = org.limeime.global.CustomBackupPolicy.restoreTarget(
+							normalizedName, filesDirRelative);
+					if (customFile != null) {
+						target = new File(appContext.getFilesDir(), customFile);
+						if (org.limeime.clipboard.ClipboardHistory.FILE_NAME.equals(customFile)) {
+							restoredClipboard = true;
+						}
+					}
 				}
 
 				if (target == null) {
@@ -657,6 +676,18 @@ public class  DBServer {
 		if (!restoredDatabase) {
 			throw new IOException("Restore failed: backup archive does not contain a restorable lime.db entry");
 		}
+		if (restoredClipboard) {
+			org.limeime.clipboard.ClipboardStore.get(appContext).reloadFromDisk();
+		}
+	}
+
+	/** 自訂版：filesDir 相對於資料目錄的路徑（通常是 "files"），用於備份檔內的路徑。 */
+	private String filesDirRelativeToDataDir(String dataDir) {
+		String filesDir = appContext.getFilesDir().getAbsolutePath();
+		if (dataDir != null && filesDir.startsWith(dataDir)) {
+			return filesDir.substring(dataDir.length());
+		}
+		return "files";
 	}
 
 	private String normalizeBackupEntryName(String name) {

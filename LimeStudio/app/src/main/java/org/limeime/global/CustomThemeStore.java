@@ -24,14 +24,11 @@ import java.io.OutputStream;
 public final class CustomThemeStore {
     private static final String TAG = "CustomThemeStore";
 
-    public static final String KEY_BACKGROUND_COLOR = "custom_theme_bg_color";
-    public static final String KEY_KEY_COLOR = "custom_theme_key_color";
-    public static final String KEY_TEXT_COLOR = "custom_theme_text_color";
-    public static final String KEY_KEY_ALPHA = "custom_theme_key_alpha";
-    public static final String KEY_BACKGROUND_IMAGE_VERSION = "custom_theme_bg_image_version";
-
-    private static final String IMAGE_DIR = "custom_theme";
-    private static final String IMAGE_FILE = "background.jpg";
+    public static final String KEY_BACKGROUND_COLOR = CustomKeyboardTheme.PREF_BACKGROUND_COLOR;
+    public static final String KEY_KEY_COLOR = CustomKeyboardTheme.PREF_KEY_COLOR;
+    public static final String KEY_TEXT_COLOR = CustomKeyboardTheme.PREF_TEXT_COLOR;
+    public static final String KEY_KEY_ALPHA = CustomKeyboardTheme.PREF_KEY_ALPHA;
+    public static final String KEY_BACKGROUND_IMAGE_VERSION = CustomKeyboardTheme.PREF_BACKGROUND_IMAGE_VERSION;
     private static final int JPEG_QUALITY = 90;
 
     private CustomThemeStore() {}
@@ -82,13 +79,13 @@ public final class CustomThemeStore {
             }
             if (bitmap == null) return false;
 
-            File dir = new File(context.getFilesDir(), IMAGE_DIR);
-            if (!dir.exists() && !dir.mkdirs()) return false;
-            File tmp = new File(dir, IMAGE_FILE + ".tmp");
+            File target = imageFile(context);
+            File dir = target.getParentFile();
+            if (dir != null && !dir.exists() && !dir.mkdirs()) return false;
+            File tmp = new File(target.getPath() + ".tmp");
             try (OutputStream out = new FileOutputStream(tmp)) {
                 if (!bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)) return false;
             }
-            File target = imageFile(context);
             if (!tmp.renameTo(target)) {
                 Log.w(TAG, "rename failed");
                 return false;
@@ -128,6 +125,6 @@ public final class CustomThemeStore {
     }
 
     private static File imageFile(Context context) {
-        return new File(new File(context.getFilesDir(), IMAGE_DIR), IMAGE_FILE);
+        return new File(context.getFilesDir(), CustomKeyboardTheme.BACKGROUND_IMAGE_PATH);
     }
 }

@@ -10,6 +10,15 @@ public final class CustomKeyboardTheme {
     /** 主題清單中的索引（0–5 為內建主題，6 為跟隨系統）。 */
     public static final int THEME_INDEX = 7;
 
+    // 設定名稱（SharedPreferences），備份還原也用同一組名稱。
+    public static final String PREF_BACKGROUND_COLOR = "custom_theme_bg_color";
+    public static final String PREF_KEY_COLOR = "custom_theme_key_color";
+    public static final String PREF_TEXT_COLOR = "custom_theme_text_color";
+    public static final String PREF_KEY_ALPHA = "custom_theme_key_alpha";
+    public static final String PREF_BACKGROUND_IMAGE_VERSION = "custom_theme_bg_image_version";
+    /** 背景圖在 App 私有空間（filesDir）裡的位置。 */
+    public static final String BACKGROUND_IMAGE_PATH = "custom_theme/background.jpg";
+
     public static final int DEFAULT_BACKGROUND_COLOR = 0xFFE3E5E8;
     public static final int DEFAULT_KEY_COLOR = 0xFFFFFFFF;
     public static final int DEFAULT_TEXT_COLOR = 0xFF202124;

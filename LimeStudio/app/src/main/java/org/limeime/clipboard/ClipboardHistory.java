@@ -15,6 +15,8 @@ import java.util.List;
  */
 public final class ClipboardHistory {
     public static final int MAX_UNPINNED = 50;
+    /** 存檔名稱（App 私有空間 filesDir 內），備份還原也用這個名稱。 */
+    public static final String FILE_NAME = "clipboard_history.json";
     /** filter() 用：不篩選。 */
     public static final int ALL = -1;
 
@@ -89,6 +91,11 @@ public final class ClipboardHistory {
         if (index < 0) return false;
         mItems.remove(index);
         return true;
+    }
+
+    /** 全部清空（包含釘選的），從備份還原前使用。 */
+    public synchronized void clearAll() {
+        mItems.clear();
     }
 
     /** 清除所有未釘選的項目。 */

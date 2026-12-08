@@ -29,7 +29,7 @@ import java.util.concurrent.Executors;
  */
 public final class ClipboardStore {
     private static final String TAG = "ClipboardStore";
-    private static final String FILE_NAME = "clipboard_history.json";
+    private static final String FILE_NAME = ClipboardHistory.FILE_NAME;
     /** Android 13 起，複製敏感內容時會帶這個旗標。 */
     private static final String EXTRA_IS_SENSITIVE = "android.content.extra.IS_SENSITIVE";
 
@@ -107,6 +107,13 @@ public final class ClipboardStore {
         if (description == null) return false;
         PersistableBundle extras = description.getExtras();
         return extras != null && extras.getBoolean(EXTRA_IS_SENSITIVE, false);
+    }
+
+    /** 從備份還原檔案後呼叫：丟掉記憶體中的紀錄，改讀新的檔案。 */
+    public synchronized void reloadFromDisk() {
+        mHistory.clearAll();
+        mLoaded = false;
+        ensureLoaded();
     }
 
     private synchronized void ensureLoaded() {

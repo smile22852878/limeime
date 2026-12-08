@@ -7,6 +7,7 @@ package org.limeime.keyboard;
 public final class ClassicMenuPolicy {
     // 數值與 LIMEService 的 ACTION_* 相同，方便對照。
     public static final int ITEM_SETTINGS = 0;
+    public static final int ITEM_REVERSE_LOOKUP = 1;
     public static final int ITEM_HAN_CONVERT = 2;
     public static final int ITEM_LIME_IM_PICKER = 3;
     public static final int ITEM_SYSTEM_IM_PICKER = 4;
@@ -23,10 +24,10 @@ public final class ClassicMenuPolicy {
     /** 舊版選單項目順序。 */
     public static int[] items(boolean hasSplitOption) {
         if (hasSplitOption) {
-            return new int[]{ITEM_SETTINGS, ITEM_HAN_CONVERT, ITEM_LIME_IM_PICKER,
+            return new int[]{ITEM_SETTINGS, ITEM_REVERSE_LOOKUP, ITEM_HAN_CONVERT, ITEM_LIME_IM_PICKER,
                     ITEM_SYSTEM_IM_PICKER, ITEM_SPLIT_KEYBOARD, ITEM_VOICE_INPUT};
         }
-        return new int[]{ITEM_SETTINGS, ITEM_HAN_CONVERT, ITEM_LIME_IM_PICKER,
+        return new int[]{ITEM_SETTINGS, ITEM_REVERSE_LOOKUP, ITEM_HAN_CONVERT, ITEM_LIME_IM_PICKER,
                 ITEM_SYSTEM_IM_PICKER, ITEM_VOICE_INPUT};
     }
 
