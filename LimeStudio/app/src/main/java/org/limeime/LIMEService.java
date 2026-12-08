@@ -2728,17 +2728,17 @@ public class LIMEService extends InputMethodService
         return !isForcedEnglishTextVariation(info.inputType & EditorInfo.TYPE_MASK_VARIATION);
     }
 
-    /** 每次送出選中的字時呼叫。同碼的其他候選字就是「可能想打的字」。 */
+    /**
+     * 每次送出選中的字時呼叫。當時候選字列上的其他字（完全符合或開頭符合字根碼）
+     * 就是「可能想打的字」。
+     */
     private void recordSelectionForCheck(Mapping selected, String committedText) {
         if (selected == null || committedText == null || !isSelectionCheckEnabled()) return;
         if (mLIMEPref.getHanCovertOption() != 0) return;   // 簡繁轉換時送出的字不同，不檢查
         List<String> alternatives = new ArrayList<>();
-        if (selected.isExactMatchToCodeRecord() && selected.getCode() != null && mCandidateList != null) {
+        if (isCodeCandidate(selected) && mCandidateList != null) {
             for (Mapping m : mCandidateList) {
-                if (m != selected && m.isExactMatchToCodeRecord()
-                        && selected.getCode().equals(m.getCode())) {
-                    alternatives.add(m.getWord());
-                }
+                if (m != selected && isCodeCandidate(m)) alternatives.add(m.getWord());
             }
         }
         mSelectionTracker.add(committedText, alternatives);
@@ -2747,6 +2747,12 @@ public class LIMEService extends InputMethodService
         mSelectionCheckHandler.postDelayed(mSelectionCheckRunnable,
                 org.limeime.correction.SelectionTracker.isSentenceEnd(committedText)
                         ? 0 : SELECTION_CHECK_DELAY_MS);
+    }
+
+    /** 由字根碼查出來的候選字（不含字根碼本身、關聯字、標點）。 */
+    private static boolean isCodeCandidate(Mapping m) {
+        return m != null && m.getWord() != null
+                && (m.isExactMatchToCodeRecord() || m.isPartialMatchToCodeRecord());
     }
 
     /** 取消還沒跑的檢查與畫面上的建議；resetSentence=true 時連這句的紀錄一起清掉。 */
