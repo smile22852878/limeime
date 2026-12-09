@@ -159,11 +159,6 @@
     <string name="candidate_suggestion_summary">依輸入文字自動建立關聯字</string>
     <string name="learn_phrase">自動學習新詞</string>
     <string name="learn_phrase_summary">從常用關聯字學習新詞</string>
-    <!-- 自訂版：選字檢查 -->
-    <string name="selection_check">打完自動檢查選字</string>
-    <string name="selection_check_summary">打完一句停一下或打標點後，若可能選錯同碼的字，在候選字列提醒，點一下就改正</string>
-    <string name="selection_check_suggestion">💡 %1$s→%2$s</string>
-    <string name="selection_check_dismiss">✕</string>
 
     <string name="learning_switch">啟動選取排序</string>
     <string name="learning_switch_summary">依選取次數排序選字清單</string>

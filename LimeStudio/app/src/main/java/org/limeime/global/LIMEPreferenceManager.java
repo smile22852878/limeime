@@ -320,12 +320,6 @@ public class LIMEPreferenceManager {
 		SharedPreferences sp = PreferenceManager.getDefaultSharedPreferences(ctx);
 		return sp.getBoolean("learn_phrase", true);
 	}
-
-	/** 自訂版：打完一句後自動檢查選字（預設開啟）。 */
-	public boolean getSelectionCheckEnabled(){
-		SharedPreferences sp = PreferenceManager.getDefaultSharedPreferences(ctx);
-		return sp.getBoolean("selection_check", true);
-	}
 	
 	public boolean getDisablePhysicalSelKeyOption(){
 		SharedPreferences sp = PreferenceManager.getDefaultSharedPreferences(ctx);

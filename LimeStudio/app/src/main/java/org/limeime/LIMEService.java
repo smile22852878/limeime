@@ -818,7 +818,6 @@ public class LIMEService extends InputMethodService
             Log.i(TAG, "onStartInputView()");
         super.onStartInputView(attribute, restarting);
         resetEmojiKeyboardState();
-        cancelSelectionCheck(true);   // 自訂版：換了輸入框，重新開始
 
         // Ensure InputView container is visible
         if (mCandidateInInputView != null) {
@@ -1923,8 +1922,6 @@ public class LIMEService extends InputMethodService
                             SearchSrv.recordEmojiUsage(wordToCommit);
                             mEmojiCategoryPages = null;
                         }
-                        // 自訂版：記下這次選字，打完一句後檢查有沒有選錯
-                        recordSelectionForCheck(selectedCandidate, wordToCommit);
 
                         // Art '30,Sep,2011 when show related then clear composing
                         if (currentSoftKeyboard.contains("wb") || selectedCandidate.isEmojiRecord() || selectedCandidate.isChinesePunctuationSymbolRecord()) {
@@ -2239,8 +2236,6 @@ public class LIMEService extends InputMethodService
         if (DEBUG)
             Log.i(TAG, "OnKey(): primaryCode:" + primaryCode
                     + " hasShiftPress:" + hasShiftPress);
-        // 自訂版：開始打下一個字，取消還沒跑的選字檢查（不清掉這句的紀錄）
-        cancelSelectionCheck(false);
 
         hideLimeToast();
         if (mCandidateView != null) {
@@ -2699,163 +2694,6 @@ public class LIMEService extends InputMethodService
         }
         renderEmojiContent("");
         enforceEmojiKeyboardVisibility();
-    }
-
-    // ---- 自訂版：選字檢查（打完一句後，提醒可能選錯的字） ----
-    // 流程：選字時記錄（含同碼的其他候選字）→ 停頓 0.5 秒或打標點 →
-    //       背景查關聯詞分數 → 候選字列顯示「💡 貫→哈」「✕」→ 點了就改字。
-
-    private static final long SELECTION_CHECK_DELAY_MS = 500;
-    private final org.limeime.correction.SelectionTracker mSelectionTracker =
-            new org.limeime.correction.SelectionTracker();
-    private final java.util.Set<String> mDismissedCorrections = new java.util.HashSet<>();
-    private final android.os.Handler mSelectionCheckHandler =
-            new android.os.Handler(android.os.Looper.getMainLooper());
-    private final java.util.concurrent.ExecutorService mSelectionCheckExecutor =
-            java.util.concurrent.Executors.newSingleThreadExecutor();
-    private final Runnable mSelectionCheckRunnable = this::startSelectionCheck;
-    private int mSelectionCheckGeneration = 0;
-    private LinkedList<Mapping> mCorrectionCandidates = null;
-    private org.limeime.correction.SelectionChecker.Suggestion mCorrectionSuggestion = null;
-    private List<org.limeime.correction.SelectionRecord> mCorrectionRecords = null;
-
-    private boolean isSelectionCheckEnabled() {
-        if (mLIMEPref == null || !mLIMEPref.getSelectionCheckEnabled() || mEnglishOnly) return false;
-        EditorInfo info = getCurrentInputEditorInfo();
-        if (info == null) return false;
-        if ((info.inputType & EditorInfo.TYPE_MASK_CLASS) != EditorInfo.TYPE_CLASS_TEXT) return false;
-        // 密碼、Email 欄位不啟用
-        return !isForcedEnglishTextVariation(info.inputType & EditorInfo.TYPE_MASK_VARIATION);
-    }
-
-    /**
-     * 每次送出選中的字時呼叫。當時候選字列上的其他字（完全符合或開頭符合字根碼）
-     * 就是「可能想打的字」。
-     */
-    private void recordSelectionForCheck(Mapping selected, String committedText) {
-        if (selected == null || committedText == null || !isSelectionCheckEnabled()) return;
-        if (mLIMEPref.getHanCovertOption() != 0) return;   // 簡繁轉換時送出的字不同，不檢查
-        List<String> alternatives = new ArrayList<>();
-        if (isCodeCandidate(selected) && mCandidateList != null) {
-            for (Mapping m : mCandidateList) {
-                if (m != selected && isCodeCandidate(m)) alternatives.add(m.getWord());
-            }
-        }
-        mSelectionTracker.add(committedText, alternatives);
-        mSelectionCheckGeneration++;
-        mSelectionCheckHandler.removeCallbacks(mSelectionCheckRunnable);
-        mSelectionCheckHandler.postDelayed(mSelectionCheckRunnable,
-                org.limeime.correction.SelectionTracker.isSentenceEnd(committedText)
-                        ? 0 : SELECTION_CHECK_DELAY_MS);
-    }
-
-    /** 由字根碼查出來的候選字（不含字根碼本身、關聯字、標點）。 */
-    private static boolean isCodeCandidate(Mapping m) {
-        return m != null && m.getWord() != null
-                && (m.isExactMatchToCodeRecord() || m.isPartialMatchToCodeRecord());
-    }
-
-    /** 取消還沒跑的檢查與畫面上的建議；resetSentence=true 時連這句的紀錄一起清掉。 */
-    private void cancelSelectionCheck(boolean resetSentence) {
-        mSelectionCheckHandler.removeCallbacks(mSelectionCheckRunnable);
-        mSelectionCheckGeneration++;
-        // 建議還在候選字列上：先拿掉，避免數字鍵選字時把「💡 貫→哈」這段文字打進去
-        boolean showing = mCorrectionCandidates != null && mCandidateList == mCorrectionCandidates;
-        mCorrectionCandidates = null;
-        mCorrectionSuggestion = null;
-        mCorrectionRecords = null;
-        if (resetSentence) mSelectionTracker.reset();
-        if (showing) clearComposing(false);
-    }
-
-    private void startSelectionCheck() {
-        if (!isSelectionCheckEnabled() || SearchSrv == null) return;
-        if (mComposing.length() > 0 || mEmojiKeyboardShown) return;
-        final List<org.limeime.correction.SelectionRecord> records = mSelectionTracker.records();
-        if (records.size() < 2) return;
-        final int generation = mSelectionCheckGeneration;
-        final java.util.Set<String> dismissed = new java.util.HashSet<>(mDismissedCorrections);
-        final SearchServer search = SearchSrv;
-        // 查資料庫放到背景，不讓打字卡頓
-        mSelectionCheckExecutor.execute(() -> {
-            final java.util.Map<String, Integer> cache = new java.util.HashMap<>();
-            org.limeime.correction.SelectionChecker.Suggestion suggestion =
-                    org.limeime.correction.SelectionChecker.check(records, (prev, next) -> {
-                        String key = prev + "\u0000" + next;
-                        Integer score = cache.get(key);
-                        if (score == null) {
-                            score = search.getRelatedPairScore(prev, next);
-                            cache.put(key, score);
-                        }
-                        return score;
-                    }, dismissed);
-            if (suggestion == null) return;
-            mSelectionCheckHandler.post(() -> showCorrectionSuggestion(generation, records, suggestion));
-        });
-    }
-
-    private void showCorrectionSuggestion(int generation,
-                                          List<org.limeime.correction.SelectionRecord> records,
-                                          org.limeime.correction.SelectionChecker.Suggestion suggestion) {
-        if (generation != mSelectionCheckGeneration) return;   // 這段時間又打了字
-        if (mComposing.length() > 0 || mEmojiKeyboardShown) return;
-        if (correctionFix(records, suggestion) == null) return;  // 畫面上的字已經不一樣
-
-        LinkedList<Mapping> list = new LinkedList<>();
-        list.add(correctionMapping(getString(R.string.selection_check_suggestion,
-                suggestion.from, suggestion.to)));
-        list.add(correctionMapping(getString(R.string.selection_check_dismiss)));
-        mCorrectionCandidates = list;
-        mCorrectionSuggestion = suggestion;
-        mCorrectionRecords = records;
-        mCandidateList = list;
-        selectedCandidate = null;
-        hasCandidatesShown = true;
-        hasMappingList = true;
-        if (mCandidateView != null) mCandidateView.setSuggestions(list, false);
-        showCandidateView();
-    }
-
-    private Mapping correctionMapping(String label) {
-        Mapping m = new Mapping();
-        m.setWord(label);
-        m.setRelatedPhraseRecord();   // 用一般候選字的樣式顯示
-        return m;
-    }
-
-    private org.limeime.correction.TextFix correctionFix(
-            List<org.limeime.correction.SelectionRecord> records,
-            org.limeime.correction.SelectionChecker.Suggestion suggestion) {
-        InputConnection ic = getCurrentInputConnection();
-        if (ic == null || records == null || suggestion == null) return null;
-        int expectedLength = 0;
-        for (org.limeime.correction.SelectionRecord r : records) expectedLength += r.word.length();
-        return org.limeime.correction.TextFix.compute(
-                ic.getTextBeforeCursor(expectedLength, 0), records, suggestion.index, suggestion.to);
-    }
-
-    private void handleCorrectionPick(int index) {
-        org.limeime.correction.SelectionChecker.Suggestion suggestion = mCorrectionSuggestion;
-        List<org.limeime.correction.SelectionRecord> records = mCorrectionRecords;
-        cancelSelectionCheck(false);
-        if (suggestion != null && index == 0) {
-            org.limeime.correction.TextFix fix = correctionFix(records, suggestion);
-            InputConnection ic = getCurrentInputConnection();
-            if (fix != null && ic != null) {
-                ic.beginBatchEdit();
-                ic.deleteSurroundingText(fix.deleteCount, 0);
-                ic.commitText(fix.replacement, 1);
-                ic.endBatchEdit();
-                mSelectionTracker.replace(suggestion.index, suggestion.to);
-            } else {
-                mSelectionTracker.reset();
-            }
-        } else if (suggestion != null) {
-            // 按「✕」：這組建議之後不再出現（到輸入法重新啟動為止）
-            mDismissedCorrections.add(org.limeime.correction.SelectionChecker.dismissKey(
-                    suggestion.from, suggestion.to));
-        }
-        clearComposing(false);
     }
 
     // ---- 自訂版：剪貼簿面板 ----
@@ -5890,8 +5728,6 @@ public class LIMEService extends InputMethodService
         if (DEBUG)
             Log.i(TAG, "handleBackspace()");
         final int length = mComposing.length();
-        // 自訂版：刪掉已送出的字，選字紀錄就對不上了，重新開始
-        if (length == 0) cancelSelectionCheck(true);
         InputConnection ic = getCurrentInputConnection();
         if (length > 1) {
             mComposing.delete(length - 1, length);
@@ -6685,11 +6521,6 @@ public class LIMEService extends InputMethodService
 
         // This is to prevent if user select the index more than the list
         if (mCandidateList != null && index >= mCandidateList.size()) {
-            return;
-        }
-        // 自訂版：點了選字檢查的建議（「💡 貫→哈」或「✕」）
-        if (mCorrectionCandidates != null && mCandidateList == mCorrectionCandidates) {
-            handleCorrectionPick(index);
             return;
         }
 

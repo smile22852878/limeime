@@ -380,12 +380,6 @@
             android:key="learn_phrase"
             android:summary="@string/learn_phrase_summary"
             android:title="@string/learn_phrase" />
-        <!-- 自訂版：選字檢查 -->
-        <SwitchPreferenceCompat
-            android:defaultValue="true"
-            android:key="selection_check"
-            android:summary="@string/selection_check_summary"
-            android:title="@string/selection_check" />
         <SwitchPreferenceCompat
             android:defaultValue="true"
             android:key="learning_switch"
